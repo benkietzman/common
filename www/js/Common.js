@@ -1197,6 +1197,33 @@ class Common
     return bResult;
   }
   // }}}
+  // {{{ flowResponse()
+  flowResponse(response, error)
+  {
+    let bResult = false;
+
+    if (wsResponse(response, error))
+    {
+      if (this.isObject(response) && this.isObject(response.Response) && this.isDefined(response.Response.Status) && response.Response.Status == 'okay')
+      {
+        bResult = true;
+      }
+      else if (this.isObject(error))
+      {
+        if (this.isObject(response) && this.isObject(response.Response) && this.isDefined(response.Response.Error) && response.Response.Error != '')
+        {
+          error.message = response.Response.Error;
+        }
+        else
+        {
+          error.message = 'Encountered an unknown error.';
+        }
+      }
+    }
+
+    return bResult;
+  }
+  // }}}
   // {{{ formatByteShort()
   formatByteShort(value, decimalLength, thousandsSep, decimalSep)
   {
@@ -2162,17 +2189,20 @@ class Common
   {
     let bResult = false;
 
-    if (this.isDefined(response.Status) && response.Status == 'okay')
+    if (this.isObject(response) && this.isDefined(response.Status) && response.Status == 'okay')
     {
       bResult = true;
     }
-    else if (this.isDefined(response.Error))
+    else if (this.isObject(error))
     {
-      error.message = response.Error;
-    }
-    else
-    {
-      error.message = 'Encountered an unknown error.';
+      if (this.isObject(response) && this.isDefined(response.Error) && response.Error != '')
+      {
+        error.message = response.Error;
+      }
+      else
+      {
+        error.message = 'Encountered an unknown error.';
+      }
     }
 
     return bResult;
@@ -2921,13 +2951,13 @@ class Common
   {
     let bResult = false;
 
-    if (response.Status && response.Status == 'okay')
+    if (this.isObject(response) && this.isDefined(response.Status) && response.Status == 'okay')
     {
       bResult = true;
     }
-    else if (error != null)
+    else if (this.isObject(error))
     {
-      if (response.Error)
+      if (this.isObject(response) && this.isDefined(response.Error) && response.Error != '')
       {
         if (response.Error != 'Please provide the wsJwt.')
         {

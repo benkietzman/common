@@ -1204,20 +1204,40 @@ class Common
 
     if (this.wsResponse(response, error))
     {
-      if (this.isObject(response) && this.isObject(response.Response) && this.isDefined(response.Response.Status) && response.Response.Status == 'okay')
+      if (this.isObject(response) && this.isObject(response.Response))
       {
-        bResult = true;
+        if (this.isDefined(response.Response.Status))
+        {
+          response.Status = response.Response.Status;
+        }
+        if (this.isDefined(response.Response.Error))
+        {
+          response.Error = response.Response.Error;
+        }
+        if (this.isDefined(response.Response.Response))
+        {
+          response.Response = response.Response.Response;
+        }
+        delete response.Response;
+        if (this.isDefined(response.Status) && response.Status == 'okay')
+        {
+          bResult = true;
+        }
+        else if (this.isObject(error))
+        {
+          if (this.isObject(response) && this.isDefined(response.Error) && response.Error != '')
+          {
+            error.message = response.Error;
+          }
+          else
+          {
+            error.message = 'Encountered an unknown error.';
+          }
+        }
       }
-      else if (this.isObject(error))
+      else if (this.isOBject(error))
       {
-        if (this.isObject(response) && this.isObject(response.Response) && this.isDefined(response.Response.Error) && response.Response.Error != '')
-        {
-          error.message = response.Response.Error;
-        }
-        else
-        {
-          error.message = 'Encountered an unknown error.';
-        }
+        error.message = 'Failed to receive a Response.';
       }
     }
 

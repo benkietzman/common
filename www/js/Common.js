@@ -1202,7 +1202,7 @@ class Common
   {
     let bResult = false;
 
-    if (wsResponse(response, error))
+    if (this.wsResponse(response, error))
     {
       if (this.isObject(response) && this.isObject(response.Response) && this.isDefined(response.Response.Status) && response.Response.Status == 'okay')
       {

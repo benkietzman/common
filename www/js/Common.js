@@ -1204,7 +1204,7 @@ class Common
 
     if (this.wsResponse(response, error))
     {
-      if (this.isObject(response) && this.isObject(response.Response))
+      if (this.isObject(response.Response))
       {
         if (this.isDefined(response.Response.Status))
         {
@@ -1214,18 +1214,23 @@ class Common
         {
           response.Error = response.Response.Error;
         }
+        let res = null;
         if (this.isDefined(response.Response.Response))
         {
-          response.Response = response.Response.Response;
+          res = response.Response.Response;
         }
         delete response.Response;
+        if (res !== null)
+        {
+          response.Response = res;
+        }
         if (this.isDefined(response.Status) && response.Status == 'okay')
         {
           bResult = true;
         }
         else if (this.isObject(error))
         {
-          if (this.isObject(response) && this.isDefined(response.Error) && response.Error != '')
+          if (this.isDefined(response.Error) && response.Error != '')
           {
             error.message = response.Error;
           }

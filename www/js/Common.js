@@ -1210,7 +1210,11 @@ class Common
     if (this.isDefined(this.m_ws[strName]))
     {
       let unHandle = this.wsUnique(strName);
-      let req = {Interface: 'maestro', 'Function': 'flowExec', Request: {Plan: strPlan, Flow: strFlow, Request: request};
+      let req = {Interface: 'maestro', 'Function': 'flowExec', Request: {Plan: strPlan, Flow: strFlow}};
+      if (this.isDefined(request))
+      {
+        req.Request.Request = request;
+      }
       this.wsSend(strName, unHandle, req);
       this.attachEvent(unHandle, (data) =>
       {

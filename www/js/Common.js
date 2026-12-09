@@ -1211,7 +1211,7 @@ class Common
     {
       let unHandle = this.wsUnique(strName);
       let req = {Interface: 'maestro', 'Function': 'flowExec', Request: {Plan: strPlan, Flow: strFlow}};
-      if (this.isDefined(request))
+      if (this.isDefined(request) && !this.isNull(request))
       {
         req.Request.Request = request;
       }

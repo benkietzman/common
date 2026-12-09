@@ -1197,6 +1197,30 @@ class Common
     return bResult;
   }
   // }}}
+  // {{{ flowRequest()
+  flowRequest(strName, strPlan, strFlow, request)
+  {
+    let deferred = {};
+    let promise = new Promise(function (resolve, reject)
+    {
+      deferred.resolve = resolve;
+      deferred.reject = reject;
+    });
+    deferred.promise = promise;
+    if (this.isDefined(this.m_ws[strName]))
+    {
+      let unHandle = this.wsUnique(strName);
+      let req = {Interface: 'maestro', 'Function': 'flowExec', Request: {Plan: strPlan, Flow: strFlow, Request: request};
+      this.wsSend(strName, unHandle, req);
+      this.attachEvent(unHandle, (data) =>
+      {
+        deferred.resolve(data.detail);
+      });
+    }
+
+    return deferred.promise;
+  }
+  // }}}
   // {{{ flowResponse()
   flowResponse(response, error)
   {

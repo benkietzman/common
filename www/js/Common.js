@@ -1234,24 +1234,15 @@ class Common
     {
       if (this.isObject(response.Response))
       {
-        if (this.isDefined(response.Response.Status))
+        let res = response.Response;
+        Object.entries(response).forEach(([key, value]) =>
         {
-          response.Status = response.Response.Status;
-        }
-        if (this.isDefined(response.Response.Error))
+          delete response[key];
+        });
+        Object.entries(res).forEach(([key, value]) =>
         {
-          response.Error = response.Response.Error;
-        }
-        let res = null;
-        if (this.isDefined(response.Response.Response))
-        {
-          res = response.Response.Response;
-        }
-        delete response.Response;
-        if (res !== null)
-        {
-          response.Response = res;
-        }
+          response[key] = value;
+        });
         if (this.isDefined(response.Status) && response.Status == 'okay')
         {
           bResult = true;

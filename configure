@@ -34,7 +34,6 @@ fi
 
 bFoundB64=0
 bFoundExpat=0
-bFoundMJson=0
 bFoundOpenSsl=0
 bFoundOpenSslCoreNames=0
 bFoundSamba=0
@@ -52,9 +51,6 @@ for s in ${var[@]}; do
   fi
   if [ -f "/opt/app/workload/include/expat.h" -o -f "/opt/csw/include/expat.h" -o -f "/usr/include/expat.h" -o -f "/usr/local/include/expat.h" -o -f "/data/extras/include/expat.h" -o -f "/usr/local/opt/expat/include/expat.h" ]; then
     bFoundExpat=1
-  fi
-  if [ -f "/opt/app/workload/local/include/mjson-1.7/json.h" -o -f "/usr/local/include/mjson-1.7/json.h" ]; then
-    bFoundMJson=1
   fi
   if [ -f "/opt/app/workload/include/openssl/ssl.h" -o -f "/opt/csw/include/openssl/ssl.h" -o -f "/usr/include/openssl/ssl.h" -o -f "/usr/local/include/openssl/ssl.h" -o -f "/usr/local/ssl/include/openssl/ssl.h" -o -f "/data/extras/ssl/include/openssl/ssl.h" -o -f "/usr/local/opt/openssl/include/openssl/ssl.h" ]; then
     bFoundOpenSsl=1
@@ -92,13 +88,6 @@ elif [ $bRunningUbuntu -eq 1 ]; then
   printf "not found - sudo apt install libexpat1-dev";
 else
   printf "not found - skipping (http://expat.sourceforge.net)";
-fi
-printf "\n";
-printf "Configuring MJSON...";
-if [ $bFoundMJson -eq 1 ]; then
-  printf "found";
-else
-  printf "not found - skipping (http://sourceforge.net/projects/mjson)";
 fi
 printf "\n";
 printf "Configuring OpenSSL...";
@@ -150,36 +139,34 @@ printf "\n\n" >> Makefile
 printf "all: libcommon.a\n" >> Makefile;
 printf "\n" >> Makefile;
 printf "libcommon.a:" >> Makefile;
+printf " Acorn.o" >> Makefile;
+printf " Bridge.o" >> Makefile;
+printf " Central.o" >> Makefile;
+printf " ChatBot.o" >> Makefile;
 printf " DateTime.o" >> Makefile;
 printf " File.o" >> Makefile;
+printf " Json.o" >> Makefile;
 printf " SignalHandling.o" >> Makefile;
+printf " Storage.o" >> Makefile
+printf " Syslog.o" >> Makefile
 printf " Terminal.o" >> Makefile;
+printf " Utility.o" >> Makefile;
+printf " Warden.o" >> Makefile;
 if [ $bFoundB64 -eq 1 -o $bFoundOpenSsl -eq 1 ]; then
   printf " StringManip.o" >> Makefile;
   if [ $bFoundOpenSsl -eq 1 ]; then
     printf " Irc.o" >> Makefile;
   fi
 fi
-if [ $bFoundMJson -eq 1 ]; then
-  printf " Acorn.o" >> Makefile;
-  printf " Bridge.o" >> Makefile;
-  printf " Central.o" >> Makefile;
-  printf " ChatBot.o" >> Makefile;
-  printf " Json.o" >> Makefile;
-  printf " Storage.o" >> Makefile
-  printf " Syslog.o" >> Makefile
-  printf " Utility.o" >> Makefile;
-  printf " Warden.o" >> Makefile;
-  if [ $bFoundExpat -eq 1 ]; then
-    printf " Xml.o" >> Makefile;
-  fi
-  if [ $bFoundOpenSsl -eq 1 ]; then
-    printf " Logger.o" >> Makefile;
-    printf " Radial.o" >> Makefile;
-    printf " ServiceJunction.o" >> Makefile;
-    if [ $bFoundXmlRpc -eq 1 ]; then
-      printf " BitMessage.o" >> Makefile;
-    fi
+if [ $bFoundExpat -eq 1 ]; then
+  printf " Xml.o" >> Makefile;
+fi
+if [ $bFoundOpenSsl -eq 1 ]; then
+  printf " Logger.o" >> Makefile;
+  printf " Radial.o" >> Makefile;
+  printf " ServiceJunction.o" >> Makefile;
+  if [ $bFoundXmlRpc -eq 1 ]; then
+    printf " BitMessage.o" >> Makefile;
   fi
 fi
 if [ $bFoundZLib -eq 1 ]; then
@@ -190,30 +177,28 @@ if [ $bFoundSamba -eq 1 ]; then
 fi
 printf "\n" >> Makefile;
 printf "\tar rcs libcommon.a" >> Makefile
+printf " Acorn.o" >> Makefile
+printf " Bridge.o" >> Makefile
+printf " Central.o" >> Makefile
+printf " ChatBot.o" >> Makefile
 printf " DateTime.o" >> Makefile
+printf " Json.o" >> Makefile
 printf " File.o" >> Makefile
 printf " SignalHandling.o" >> Makefile
+printf " Storage.o" >> Makefile
+printf " Syslog.o" >> Makefile
 printf " Terminal.o" >> Makefile
-if [ $bFoundMJson -eq 1 ]; then
-  printf " Acorn.o" >> Makefile
-  printf " Bridge.o" >> Makefile
-  printf " Central.o" >> Makefile
-  printf " ChatBot.o" >> Makefile
-  printf " Json.o" >> Makefile
-  printf " Storage.o" >> Makefile
-  printf " Syslog.o" >> Makefile
-  printf " Utility.o" >> Makefile
-  printf " Warden.o" >> Makefile
-  if [ $bFoundExpat -eq 1 ]; then
-    printf " Xml.o" >> Makefile;
-  fi
-  if [ $bFoundOpenSsl -eq 1 ]; then
-    printf " Logger.o" >> Makefile
-    printf " Radial.o" >> Makefile
-    printf " ServiceJunction.o" >> Makefile
-    if [ $bFoundXmlRpc -eq 1 ]; then
-      printf " BitMessage.o" >> Makefile
-    fi
+printf " Utility.o" >> Makefile
+printf " Warden.o" >> Makefile
+if [ $bFoundExpat -eq 1 ]; then
+  printf " Xml.o" >> Makefile;
+fi
+if [ $bFoundOpenSsl -eq 1 ]; then
+  printf " Logger.o" >> Makefile
+  printf " Radial.o" >> Makefile
+  printf " ServiceJunction.o" >> Makefile
+  if [ $bFoundXmlRpc -eq 1 ]; then
+    printf " BitMessage.o" >> Makefile
   fi
 fi
 if [ $bFoundB64 -eq 1 -o $bFoundOpenSsl -eq 1 ]; then

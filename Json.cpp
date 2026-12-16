@@ -484,7 +484,7 @@ extern "C++"
     {
       string strEncoded;
 
-      if (t == 'a')
+      if (!l.empty())
       {
         os << "[";
         for (list<Json *>::iterator i = l.begin(); i != l.end(); i++)
@@ -497,7 +497,7 @@ extern "C++"
         }
         os << "]";
       }
-      else if (t == 'o')
+      else if (!m.empty())
       {
         os << "{";
         for (map<string, Json *>::iterator i = m.begin(); i != m.end(); i++)
@@ -515,6 +515,14 @@ extern "C++"
           os << i->second;
         }
         os << "}";
+      }
+      else if (t == 'a')
+      {
+        os << "[]";
+      }
+      else if (t == 'o')
+      {
+        os << "{}";
       }
       else
       {

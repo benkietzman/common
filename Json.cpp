@@ -82,76 +82,21 @@ extern "C++"
       }
     }
     // }}}
-    // {{{ parseJson()
-    void parseJson(json_t *current, json_t *end, map<string, string> &jsonMap, const bool bOverwrite)
-    {
-      bool bParsed = false;
-
-      while (!bParsed)
-      {
-        if (current->child != NULL)
-        {
-          if (current->child->child != NULL)
-          {
-            parseJson(current->child, current->child_end, jsonMap, bOverwrite);
-          }
-          else if ((current->type == JSON_STRING || current->type == JSON_NUMBER) && current->text != NULL && (current->child->type == JSON_STRING || current->child->type == JSON_NUMBER) && current->child->text != NULL)
-          {
-            char *pszValue;
-            size_t nPosition = 0;
-            string strValue = current->child->text;
-            stringstream ssKey;
-            if (!bOverwrite && jsonMap.find(current->text) != jsonMap.end())
-            {
-              ssKey << setw(32) << setfill('0') << gullUniqueJson++ << "#";
-            }
-            pszValue = json_unescape(current->text);
-            ssKey << pszValue;
-            free(pszValue);
-            while ((nPosition = strValue.find("<newline>", 0)) != string::npos)
-            {
-              strValue.replace(nPosition, 9, "\n");
-            }
-            pszValue = json_unescape((char *)strValue.c_str());
-            jsonMap[ssKey.str()] = pszValue;
-            free(pszValue);
-          }
-        }
-        if (current == end)
-        {
-          bParsed = true;
-        }
-        else
-        {
-          current = current->next;
-        }
-      }
-    }
-    // }}}
     // {{{ Json::Json()
-    Json::Json(json_t *root) : t('s'), m_ptCurrent(this), m_ptParent(NULL)
-    {
-      Json();
-      parse(root);
-    }
     Json::Json(list<string> jsonList) : t('s'), m_ptCurrent(this), m_ptParent(NULL)
     {
-      Json();
       insert(jsonList);
     }
     Json::Json(map<string, string> jsonMap) : t('s'), m_ptCurrent(this), m_ptParent(NULL)
     {
-      Json();
       insert(jsonMap);
     }
     Json::Json(const string strJson) : t('s'), m_ptCurrent(this), m_ptParent(NULL)
     {
-      Json();
       parse(strJson);
     }
     Json::Json(Json *ptJson) : t('s'), m_ptCurrent(this), m_ptParent(NULL)
     {
-      Json();
       merge(ptJson, true, false);
     }
     // }}}
@@ -537,9 +482,9 @@ extern "C++"
     }
     ostream &Json::json(ostream &os)
     {
-      char *pszValue;
+      string strEncoded;
 
-      if (!l.empty())
+      if (t == 'a')
       {
         os << "[";
         for (list<Json *>::iterator i = l.begin(); i != l.end(); i++)
@@ -552,7 +497,7 @@ extern "C++"
         }
         os << "]";
       }
-      else if (!m.empty())
+      else if (t == 'o')
       {
         os << "{";
         for (map<string, Json *>::iterator i = m.begin(); i != m.end(); i++)
@@ -564,9 +509,7 @@ extern "C++"
           os << "\"";
           if (!i->first.empty())
           {
-            pszValue = json_escape((char *)i->first.c_str());
-            os << pszValue;
-            free(pszValue);
+            os << jsonEscape(strEncoded, i->first);
           }
           os << "\":";
           os << i->second;
@@ -595,9 +538,7 @@ extern "C++"
           }
           if (!v.empty())
           {
-            pszValue = json_escape((char *)v.c_str());
-            os << pszValue;
-            free(pszValue);
+            os << jsonEscape(strEncoded, v);
           }
           if (t != 'n')
           {
@@ -607,6 +548,42 @@ extern "C++"
       }
 
       return os;
+    }
+    // }}}
+    // {{{ Json::jsonEscape()
+    string Json::jsonEscape(string &strEncoded, const string strData)
+    {
+      strEncoded.clear();
+      for (size_t i = 0; i < strData.size(); i++)
+      {
+        unsigned char c = (unsigned char)strData[i];
+        switch (c)
+        {
+          case '"'  : strEncoded += "\\\""; break;
+          case '\\' : strEncoded += "\\\\"; break;
+          case '\b' : strEncoded += "\\b";  break;
+          case '\f' : strEncoded += "\\f";  break;
+          case '\n' : strEncoded += "\\n";  break;
+          case '\r' : strEncoded += "\\r";  break;
+          case '\t' : strEncoded += "\\t";  break;
+          default   :
+          {
+            if (c < 0x20)
+            {
+              char szHex[8];
+              snprintf(szHex, sizeof(szHex), "\\u%04x", c);
+              strEncoded += szHex;
+            }
+            else
+            {
+              strEncoded.push_back((char)c);
+            }
+            break;
+          }
+        }
+      }
+
+      return strEncoded;
     }
     // }}}
     // {{{ Json::match()
@@ -733,147 +710,22 @@ extern "C++"
     }
     // }}}
     // {{{ Json::parse()
-    void Json::parse(json_t *root)
-    {
-      if (root->child != NULL)
-      {
-        bool bParsed = false;
-        json_t *current = root->child, *end = root->child_end;
-        while (!bParsed)
-        {
-          char *pszValue;
-          Json *ptJson;
-          if (root->type == JSON_ARRAY)
-          {
-            if (current->type == JSON_ARRAY || current->type == JSON_OBJECT)
-            {
-              ptJson = new Json;
-              ptJson->m_ptParent = this;
-              ptJson->parse(current);
-              push_back(ptJson);
-              delete ptJson;
-            }
-            else if (current->type == JSON_FALSE || current->type == JSON_NULL || current->type == JSON_TRUE || ((current->type == JSON_NUMBER || current->type == JSON_STRING) && current->text != NULL))
-            {
-              string strValue;
-              ptJson = new Json;
-              ptJson->m_ptParent = this;
-              ptJson->m_strTag = m_strTag;
-              if (current->type == JSON_FALSE)
-              {
-                ptJson->value("0", '0');
-              }
-              else if (current->type == JSON_NULL)
-              {
-                ptJson->value("", '\0');
-              }
-              else if (current->type == JSON_NUMBER)
-              {
-                pszValue = json_unescape(current->text);
-                ptJson->value(pszValue, 'n');
-                free(pszValue);
-              }
-              else if (current->type == JSON_TRUE)
-              {
-                ptJson->value("1", '1');
-              }
-              else
-              {
-                pszValue = json_unescape(current->text);
-                ptJson->value(pszValue, 's');
-                free(pszValue);
-              }
-              push_back(ptJson);
-              delete ptJson;
-            }
-          }
-          else if ((current->type == JSON_NUMBER || current->type == JSON_STRING) && current->text != NULL && current->child != NULL)
-          {
-            string strKey;
-            pszValue = json_unescape(current->text);
-            strKey = pszValue;
-            free(pszValue);
-            if (current->child->type == JSON_ARRAY || current->child->type == JSON_OBJECT)
-            {
-              ptJson = new Json;
-              ptJson->parse(current->child);
-              insert(strKey, ptJson);
-              delete ptJson;
-            }
-            else if (current->child->type == JSON_FALSE || current->child->type == JSON_NULL || current->child->type == JSON_TRUE || ((current->child->type == JSON_NUMBER || current->child->type == JSON_STRING) && current->child->text != NULL))
-            {
-              string strValue;
-              ptJson = new Json;
-              if (current->child->type == JSON_FALSE)
-              {
-                ptJson->value("0", '0');
-              }
-              else if (current->child->type == JSON_NULL)
-              {
-                ptJson->value("", '\0');
-              }
-              else if (current->child->type == JSON_NUMBER)
-              {
-                pszValue = json_unescape(current->child->text);
-                ptJson->value(pszValue, 'n');
-                free(pszValue);
-              }
-              else if (current->child->type == JSON_TRUE)
-              {
-                ptJson->value("1", '1');
-              }
-              else
-              {
-                pszValue = json_unescape(current->child->text);
-                ptJson->value(pszValue, 's');
-                free(pszValue);
-              }
-              insert(strKey, ptJson);
-              delete ptJson;
-            }
-          }
-          if (current == end)
-          {
-            bParsed = true;
-          }
-          else
-          {
-            current = current->next;
-          }
-        }
-      }
-    }
     bool Json::parse(const string strJson)
     {
-      bool bDone, bResult = false;
-      string strTrim = strJson;
+      bool bResult = false;
+      size_t unStart = 0, unEnd = strJson.size();
 
-      bDone = false;
-      for (size_t i = 0; !bDone && i < strTrim.size(); i++)
+      while (unStart < unEnd && isspace((unsigned char)strJson[unStart]))
       {
-        if (isspace(strTrim[i]))
-        {
-          strTrim.erase(i--, 1);
-        }
-        else
-        {
-          bDone = true;
-        }
+        unStart++;
       }
-      bDone = false;
-      for (ssize_t i = strTrim.size() - 1; !bDone && i >= 0; i--)
+      while (unEnd > unStart && isspace((unsigned char)strJson[unEnd - 1]))
       {
-        if (isspace(strTrim[i]))
-        {
-          strTrim.erase(i, 1);
-        }
-        else
-        {
-          bDone = true;
-        }
+        unEnd--;
       }
-      if (!strTrim.empty())
+      if (unStart < unEnd)
       {
+        string strTrim = strJson.substr(unStart, unEnd - unStart);
         size_t nPosition[2] = {0, 0};
         if (strTrim[0] == '<')
         {
@@ -941,40 +793,34 @@ extern "C++"
         }
         else
         {
-          enum json_error nReturn;
-          json_t *root = NULL;
-          strTrim = (string)"{\"json\":" + strTrim + (string)"}";
-          if ((nReturn = json_parse_document(&root, (char *)strTrim.c_str())) == JSON_OK && root != NULL)
+          size_t unPos = 0;
+          clearList();
+          clearMap();
+          clearValue();
+          if (parseValue(strTrim, unPos, this, 0))
           {
-            bResult = true;
-            parse(root);
-            if (m.find("json") != m.end())
+            skipWhitespace(strTrim, unPos);
+            if (unPos == strTrim.size())
             {
-              Json *ptJson = new Json(m["json"]);
+              bResult = true;
+            }
+            else
+            {
+              clearList();
               clearMap();
-              merge(ptJson, true, false);
-              delete ptJson;
+              clearValue();
+              setError("[JSON_WAITING_FOR_EOF] A complete JSON document tree was already finished but needs to get to EOF.");
             }
           }
           else
           {
-            switch (nReturn)
+            clearList();
+            clearMap();
+            clearValue();
+            if (m_strError.empty())
             {
-              case JSON_INCOMPLETE_DOCUMENT : setError("[JSON_INCOMPLETE_DOCUMENT] The parsed document did not end."); break;
-              case JSON_WAITING_FOR_EOF     : setError("[JSON_WAITING_FOR_EOF] A complete JSON document tree was already finished but needs to get to EOF."); break;
-              case JSON_MALFORMED_DOCUMENT  : setError("[JSON_MALFORMED_DOCUMENT] The JSON document which was fed to this parser is malformed."); break;
-              case JSON_INCOMPATIBLE_TYPE   : setError("[JSON_INCOMPATIBLE_TYPE] The currently parsed type does not belong here."); break;
-              case JSON_MEMORY              : setError("[JSON_MEMORY] An error occurred when allocating memory."); break;
-              case JSON_ILLEGAL_CHARACTER   : setError("[JSON_ILLEGAL_CHARACTER] The currently parsed character does not belong here."); break;
-              case JSON_BAD_TREE_STRUCTURE  : setError("[JSON_BAD_TREE_STRUCTURE] The document tree structure is malformed."); break;
-              case JSON_MAXIMUM_LENGTH      : setError("[JSON_MAXIMUM_LENGTH] The parsed string reached the maximum allowed size."); break;
-              case JSON_UNKNOWN_PROBLEM     : setError("[JSON_UNKNOWN_PROBLEM] Some random problem occurred."); break;
-              default                       : setError("Encountered an unknown error.");
+              setError("[JSON_MALFORMED_DOCUMENT] The JSON document which was fed to this parser is malformed.");
             }
-          }
-          if (root != NULL)
-          {
-            json_free_value(&root);
           }
         }
       }
@@ -984,6 +830,46 @@ extern "C++"
       }
 
       return bResult;
+    }
+    // }}}
+    // {{{ Json::parseArray()
+    bool Json::parseArray(const string &strJson, size_t &unPos, Json *ptNode, const int nDepth)
+    {
+      ptNode->t = 'a';
+      unPos++;
+      skipWhitespace(strJson, unPos);
+      if (unPos < strJson.size() && strJson[unPos] == ']')
+      {
+        unPos++;
+        return true;
+      }
+      while (unPos < strJson.size())
+      {
+        Json *ptChild = new Json;
+        ptChild->m_ptParent = ptNode;
+        ptChild->m_strTag = ptNode->m_strTag;
+        ptNode->l.push_back(ptChild);
+        if (!parseValue(strJson, unPos, ptChild, nDepth))
+        {
+          return false;
+        }
+        skipWhitespace(strJson, unPos);
+        if (unPos < strJson.size() && strJson[unPos] == ',')
+        {
+          unPos++;
+          continue;
+        }
+        if (unPos < strJson.size() && strJson[unPos] == ']')
+        {
+          unPos++;
+          return true;
+        }
+        setError("[JSON_MALFORMED_DOCUMENT] Expected ',' or ']' in array.");
+        return false;
+      }
+      setError("[JSON_INCOMPLETE_DOCUMENT] The parsed document did not end.");
+
+      return false;
     }
     // }}}
     // {{{ Json::parseFcif()
@@ -1090,6 +976,314 @@ extern "C++"
       }
     }
     // }}}
+    // {{{ Json::parseObject()
+    bool Json::parseObject(const string &strJson, size_t &unPos, Json *ptNode, const int nDepth)
+    {
+      ptNode->t = 'o';
+      unPos++;
+      skipWhitespace(strJson, unPos);
+      if (unPos < strJson.size() && strJson[unPos] == '}')
+      {
+        unPos++;
+        return true;
+      }
+      while (unPos < strJson.size())
+      {
+        string strKey;
+        skipWhitespace(strJson, unPos);
+        if (!parseString(strJson, unPos, strKey))
+        {
+          return false;
+        }
+        skipWhitespace(strJson, unPos);
+        if (unPos >= strJson.size() || strJson[unPos] != ':')
+        {
+          setError("[JSON_MALFORMED_DOCUMENT] Expected ':' after object key.");
+          return false;
+        }
+        unPos++;
+        Json *ptChild = new Json;
+        ptChild->m_ptParent = ptNode;
+        ptChild->m_strTag = strKey;
+        if (ptNode->m.find(strKey) != ptNode->m.end())
+        {
+          delete ptNode->m[strKey];
+        }
+        ptNode->m[strKey] = ptChild;
+        if (!parseValue(strJson, unPos, ptChild, nDepth))
+        {
+          return false;
+        }
+        skipWhitespace(strJson, unPos);
+        if (unPos < strJson.size() && strJson[unPos] == ',')
+        {
+          unPos++;
+          continue;
+        }
+        if (unPos < strJson.size() && strJson[unPos] == '}')
+        {
+          unPos++;
+          return true;
+        }
+        setError("[JSON_MALFORMED_DOCUMENT] Expected ',' or '}' in object.");
+        return false;
+      }
+      setError("[JSON_INCOMPLETE_DOCUMENT] The parsed document did not end.");
+
+      return false;
+    }
+    // }}}
+    // {{{ Json::parseString()
+    bool Json::parseString(const string &strJson, size_t &unPos, string &strOut)
+    {
+      if (unPos >= strJson.size() || strJson[unPos] != '"')
+      {
+        setError("[JSON_ILLEGAL_CHARACTER] Expected '\"' to start string.");
+        return false;
+      }
+      unPos++;
+      strOut.clear();
+      while (unPos < strJson.size())
+      {
+        char c = strJson[unPos++];
+        if (c == '"')
+        {
+          return true;
+        }
+        if (c == '\\')
+        {
+          if (unPos >= strJson.size())
+          {
+            setError("[JSON_INCOMPLETE_DOCUMENT] Incomplete escape sequence.");
+            return false;
+          }
+          char cEsc = strJson[unPos++];
+          switch (cEsc)
+          {
+            case '"'  : strOut.push_back('"');  break;
+            case '\\' : strOut.push_back('\\'); break;
+            case '/'  : strOut.push_back('/');  break;
+            case 'b'  : strOut.push_back('\b'); break;
+            case 'f'  : strOut.push_back('\f'); break;
+            case 'n'  : strOut.push_back('\n'); break;
+            case 'r'  : strOut.push_back('\r'); break;
+            case 't'  : strOut.push_back('\t'); break;
+            case 'u'  :
+            {
+              uint32_t unCp = 0;
+              if (unPos + 4 > strJson.size())
+              {
+                setError("[JSON_INCOMPLETE_DOCUMENT] Incomplete \\u escape sequence.");
+                return false;
+              }
+              for (int i = 0; i < 4; i++)
+              {
+                char h = strJson[unPos++];
+                unCp <<= 4;
+                if (h >= '0' && h <= '9')
+                {
+                  unCp |= (h - '0');
+                }
+                else if (h >= 'a' && h <= 'f')
+                {
+                  unCp |= (h - 'a' + 10);
+                }
+                else if (h >= 'A' && h <= 'F')
+                {
+                  unCp |= (h - 'A' + 10);
+                }
+                else
+                {
+                  setError("[JSON_ILLEGAL_CHARACTER] Invalid hex digit in \\u escape.");
+                  return false;
+                }
+              }
+              if (unCp >= 0xD800 && unCp <= 0xDBFF && unPos + 6 <= strJson.size() && strJson[unPos] == '\\' && strJson[unPos + 1] == 'u')
+              {
+                bool bValidLow = true;
+                uint32_t unLow = 0;
+                for (int i = 0; i < 4; i++)
+                {
+                  char h = strJson[unPos + 2 + i];
+                  unLow <<= 4;
+                  if (h >= '0' && h <= '9')
+                  {
+                    unLow |= (h - '0');
+                  }
+                  else if (h >= 'a' && h <= 'f')
+                  {
+                    unLow |= (h - 'a' + 10);
+                  }
+                  else if (h >= 'A' && h <= 'F')
+                  {
+                    unLow |= (h - 'A' + 10);
+                  }
+                  else
+                  {
+                    bValidLow = false;
+                  }
+                }
+                if (bValidLow && unLow >= 0xDC00 && unLow <= 0xDFFF)
+                {
+                  unCp = 0x10000 + (((unCp - 0xD800) << 10) | (unLow - 0xDC00));
+                  unPos += 6;
+                }
+              }
+              if (unCp <= 0x7F)
+              {
+                strOut.push_back((char)unCp);
+              }
+              else if (unCp <= 0x7FF)
+              {
+                strOut.push_back((char)(0xC0 | ((unCp >> 6) & 0x1F)));
+                strOut.push_back((char)(0x80 | (unCp & 0x3F)));
+              }
+              else if (unCp <= 0xFFFF)
+              {
+                strOut.push_back((char)(0xE0 | ((unCp >> 12) & 0x0F)));
+                strOut.push_back((char)(0x80 | ((unCp >> 6) & 0x3F)));
+                strOut.push_back((char)(0x80 | (unCp & 0x3F)));
+              }
+              else
+              {
+                strOut.push_back((char)(0xF0 | ((unCp >> 18) & 0x07)));
+                strOut.push_back((char)(0x80 | ((unCp >> 12) & 0x3F)));
+                strOut.push_back((char)(0x80 | ((unCp >> 6) & 0x3F)));
+                strOut.push_back((char)(0x80 | (unCp & 0x3F)));
+              }
+              break;
+            }
+            default:
+              setError("[JSON_ILLEGAL_CHARACTER] Invalid escape character.");
+              return false;
+          }
+        }
+        else if ((unsigned char)c < 0x20)
+        {
+          setError("[JSON_ILLEGAL_CHARACTER] Unescaped control character in string.");
+          return false;
+        }
+        else
+        {
+          strOut.push_back(c);
+        }
+      }
+      setError("[JSON_INCOMPLETE_DOCUMENT] Unterminated string.");
+
+      return false;
+    }
+    // }}}
+    // {{{ Json::parseValue()
+    bool Json::parseValue(const string &strJson, size_t &unPos, Json *ptNode, const int nDepth)
+    {
+      if (nDepth > 256)
+      {
+        setError("[JSON_BAD_TREE_STRUCTURE] Maximum nesting depth exceeded.");
+        return false;
+      }
+      skipWhitespace(strJson, unPos);
+      if (unPos >= strJson.size())
+      {
+        setError("[JSON_INCOMPLETE_DOCUMENT] Unexpected end of input.");
+        return false;
+      }
+      char c = strJson[unPos];
+      if (c == '{')
+      {
+        return parseObject(strJson, unPos, ptNode, nDepth + 1);
+      }
+      if (c == '[')
+      {
+        return parseArray(strJson, unPos, ptNode, nDepth + 1);
+      }
+      if (c == '"')
+      {
+        ptNode->t = 's';
+        return parseString(strJson, unPos, ptNode->v);
+      }
+      if (c == 't' && strJson.compare(unPos, 4, "true") == 0)
+      {
+        ptNode->t = '1';
+        ptNode->v = "1";
+        unPos += 4;
+        return true;
+      }
+      if (c == 'f' && strJson.compare(unPos, 5, "false") == 0)
+      {
+        ptNode->t = '0';
+        ptNode->v = "0";
+        unPos += 5;
+        return true;
+      }
+      if (c == 'n' && strJson.compare(unPos, 4, "null") == 0)
+      {
+        ptNode->t = '\0';
+        ptNode->v.clear();
+        unPos += 4;
+        return true;
+      }
+      if (c == '-' || (c >= '0' && c <= '9'))
+      {
+        size_t unStart = unPos;
+        if (strJson[unPos] == '-')
+        {
+          unPos++;
+        }
+        if (unPos >= strJson.size() || strJson[unPos] < '0' || strJson[unPos] > '9')
+        {
+          setError("[JSON_MALFORMED_DOCUMENT] Invalid number format.");
+          return false;
+        }
+        if (strJson[unPos] == '0')
+        {
+          unPos++;
+        }
+        else
+        {
+          while (unPos < strJson.size() && strJson[unPos] >= '0' && strJson[unPos] <= '9')
+          {
+            unPos++;
+          }
+        }
+        if (unPos < strJson.size() && strJson[unPos] == '.')
+        {
+          unPos++;
+          if (unPos >= strJson.size() || strJson[unPos] < '0' || strJson[unPos] > '9')
+          {
+            setError("[JSON_MALFORMED_DOCUMENT] Invalid fractional number.");
+            return false;
+          }
+          while (unPos < strJson.size() && strJson[unPos] >= '0' && strJson[unPos] <= '9')
+          {
+            unPos++;
+          }
+        }
+        if (unPos < strJson.size() && (strJson[unPos] == 'e' || strJson[unPos] == 'E'))
+        {
+          unPos++;
+          if (unPos < strJson.size() && (strJson[unPos] == '+' || strJson[unPos] == '-'))
+          {
+            unPos++;
+          }
+          if (unPos >= strJson.size() || strJson[unPos] < '0' || strJson[unPos] > '9')
+          {
+            setError("[JSON_MALFORMED_DOCUMENT] Invalid exponent in number.");
+            return false;
+          }
+          while (unPos < strJson.size() && strJson[unPos] >= '0' && strJson[unPos] <= '9')
+          {
+            unPos++;
+          }
+        }
+        ptNode->t = 'n';
+        ptNode->v = strJson.substr(unStart, unPos - unStart);
+        return true;
+      }
+      setError("[JSON_ILLEGAL_CHARACTER] The currently parsed character does not belong here.");
+
+      return false;
+    }
+    // }}}
     // {{{ Json::pb()
     void Json::pb(list<string> jsonList)
     {
@@ -1188,6 +1382,15 @@ extern "C++"
     void Json::setError(const string strError)
     {
       m_strError = strError;
+    }
+    // }}}
+    // {{{ Json::skipWhitespace()
+    void Json::skipWhitespace(const string &strJson, size_t &unPos)
+    {
+      while (unPos < strJson.size() && (strJson[unPos] == ' ' || strJson[unPos] == '\t' || strJson[unPos] == '\n' || strJson[unPos] == '\r'))
+      {
+        unPos++;
+      }
     }
     // }}}
     // {{{ Json::val()

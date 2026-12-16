@@ -14,6 +14,7 @@
 #ifndef _COMMON_JSON_
 #define _COMMON_JSON_
 // {{{ includes
+#include <cstdint>
 #include <cstdlib>
 #include <expat.h>
 #include <iomanip>
@@ -23,7 +24,6 @@
 #include <sstream>
 #include <string>
 using namespace std;
-#include <mjson-1.7/json.h>
 // }}}
 extern "C++"
 {
@@ -49,14 +49,6 @@ extern "C++"
     * \param attr Contains the attributes.
     */
     void jsonStart(void *data, const char *el, const char **attr);
-    /*! \fn void parseJson(json_t *current, json_t *end, map<string, string> &jsonMap, const bool bOverwrite = false)
-    * \brief Parses the incoming JSON data.
-    * \param current Contains JSON current item.
-    * \param current Contains JSON end item.
-    * \param jsonMap Contains list of ticket data.
-    * \param bOverwrite Contains a boolean overwrite value.
-    */
-    void parseJson(json_t *current, json_t *end, map<string, string> &jsonMap, const bool bOverwrite = false);
     // {{{ Json
     //! Parses JSON.
     /*!
@@ -75,7 +67,13 @@ extern "C++"
       void clearForValue();
       string fcifDecode(string &strDecoded, const string strData);
       string fcifEncode(string &strEncoded, const string strData);
+      string jsonEscape(string &strEncoded, const string strData);
+      bool parseArray(const string &strJson, size_t &unPos, Json *ptNode, const int nDepth);
       void parseFcif(const string strFcif);
+      bool parseObject(const string &strJson, size_t &unPos, Json *ptNode, const int nDepth);
+      bool parseString(const string &strJson, size_t &unPos, string &strOut);
+      bool parseValue(const string &strJson, size_t &unPos, Json *ptNode, const int nDepth);
+      void skipWhitespace(const string &strJson, size_t &unPos);
       string xml(string &strXml, const string strTag);
       string xmlEncode(string &strEncoded, const string strData);
 
@@ -90,7 +88,6 @@ extern "C++"
       Json *m_ptParent;
 
       Json() : t('s'), m_ptCurrent(this), m_ptParent(NULL) {};
-      Json(json_t *root);
       Json(list<string> jsonList);
       Json(map<string, string> jsonMap);
       Json(const string strJson);
@@ -124,7 +121,6 @@ extern "C++"
       ostream &json(ostream &os);
       bool match(Json *ptJson);
       void merge(Json *ptJson, const bool bOverwrite = false, const bool bMatch = false);
-      void parse(json_t *root);
       bool parse(const string strJson);
       void pb(list<string> jsonList);
       void pb(map<string, string> jsonMap);

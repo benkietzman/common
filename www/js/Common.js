@@ -1259,7 +1259,7 @@ class Common
           }
         }
       }
-      else if (this.isOBject(error))
+      else if (this.isObject(error))
       {
         error.message = 'Failed to receive a Response.';
       }

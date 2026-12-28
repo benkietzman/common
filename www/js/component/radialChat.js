@@ -28,24 +28,29 @@ export default
     // [[[ chat()
     s.chat = async () =>
     {
-      if (c.isValid() && s.user.v)
+      if (c.isValid() && s.user.v && s.message.v && s.message.v.trim() !== '')
       {
-        let message = {Action: 'chat', Message: s.message.v, User: c.getUserID(), FirstName: c.getUserFirstName(), LastName: c.getUserLastName()};
+        let strMessage = s.message.v;
+        let message = {Action: 'chat', Message: strMessage, User: c.getUserID(), FirstName: c.getUserFirstName(), LastName: c.getUserLastName()};
         if (!s.histories[s.user.v])
         {
           s.histories[s.user.v] = [];
         }
-        s.histories[s.user.v].push(message);
+        s.histories[s.user.v].push({...message, Message: s.convert(strMessage)});
         while (s.histories[s.user.v].length > 50)
         {
           s.histories[s.user.v].shift();
         }
         s.history = s.histories[s.user.v];
-        s.message.v = null;
-        let response = await c.wsRequest(c.m_strAuthProtocol, {Interface: 'live', 'Function': 'message', Request: {User: s.user.v, Message: message}});
+        s.message.v = '';
+        await c.wsRequest(c.m_strAuthProtocol, {Interface: 'live', 'Function': 'message', Request: {User: s.user.v, Message: message}});
         s.u();
-        document.getElementById('common_radial_history').scrollTop = document.getElementById('common_radial_history').scrollHeight;
-        document.getElementById('common_radial_message').focus();
+        let elHistory = document.getElementById('common_radial_history');
+        if (elHistory)
+        {
+          elHistory.scrollTop = elHistory.scrollHeight;
+        }
+        document.getElementById('common_radial_message')?.focus();
       }
     };
     // ]]]
@@ -225,7 +230,7 @@ export default
             }
             if (c.isDefined(s.users[data.detail.User].LastName))
             {
-              data.detail.LasName = s.users[data.detail.User].LastName;
+              data.detail.LastName = s.users[data.detail.User].LastName;
             }
             if (c.isDefined(data.detail.FirstName))
             {
@@ -321,7 +326,7 @@ export default
             if (c.getUserID() != data.detail.User && s.users[data.detail.User])
             {
               let sessions = [];
-              for (let i = 0; i < s.users[data.detail.User].length; i++)
+              for (let i = 0; i < s.users[data.detail.User].sessions.length; i++)
               {
                 if (s.users[data.detail.User].sessions[i] != data.detail.wsRequestID)
                 {

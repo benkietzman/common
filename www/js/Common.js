@@ -119,7 +119,7 @@ class Common
       });
       Handlebars.registerHelper('capitalize', (v) =>
       {
-        return (((v instanceof String) && v.length > 0)?v.charAt(0).toUpperCase() + v.substr(1).toLowerCase():v);
+        return (((typeof v == 'string') && v.length > 0)?v.charAt(0).toUpperCase() + v.substr(1).toLowerCase():v);
       });
       Handlebars.registerHelper('concat', (v1, v2) =>
       {
@@ -189,14 +189,18 @@ class Common
           subks = k.split(',');
         }
         let subv = ((this.isObservable(v) || this.isComputed(v))?v.v:v);
+        let escaped = ((this.isDefined(subv) && !this.isNull(subv))?String(subv).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'):'');
+        let regex = new RegExp(escaped, 'i');
         if (this.isArray(a) || this.isObject(a))
         {
-          a.forEach((deepv, deepk) =>
+          let items = ((this.isArray(a))?a:Object.values(a));
+          items.forEach((deepv) =>
           {
             let m = false;
             for (let i = 0; !m && i < subks.length; i++)
             {
-              if (this.isDefined(deepv[subks[i]]) && deepv[subks[i]].search(new RegExp(subv, 'i')) != -1)
+              let fieldVal = deepv[subks[i]];
+              if (this.isDefined(fieldVal) && !this.isNull(fieldVal) && regex.test(String(fieldVal)))
               {
                 m = true;
               }
@@ -352,7 +356,7 @@ class Common
       });
       Handlebars.registerHelper('removeSpaces', (v) =>
       {
-        return (((v instanceof String) && v.length > 0)?v.replace(/ /g, ''):v);
+        return (((typeof v === 'string') && v.length > 0)?v.replace(/ /g, ''):v);
       });
       Handlebars.registerHelper('sub', (str, start, end, options) =>
       {

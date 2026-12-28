@@ -20,6 +20,7 @@ class Common
     this.logout = {info: false, message: false};
     this.m_auth = {};
     this.m_bLoginRemote = false;
+    this.m_events = {};
     this.m_intervals = {};
     this.m_listeners = {};
     this.m_loginTypes = [];
@@ -476,8 +477,20 @@ class Common
   }
   // }}}
   // {{{ attachEvent()
-  attachEvent(strHandle, callback)
+  attachEvent(strHandle, callback, strKey = null)
   {
+    if (strKey)
+    {
+      if (!this.isDefined(this.m_events[strHandle]))
+      {
+        this.m_events[strHandle] = {};
+      }
+      if (this.isDefined(this.m_events[strHandle][strKey]))
+      {
+        this.detachEvent(strHandle, this.m_events[strHandle][strKey]);
+      }
+      this.m_events[strHandle][strKey] = callback;
+    }
     if (document.addEventListener)
     {
       document.addEventListener(strHandle, callback, false);
@@ -828,15 +841,30 @@ class Common
   }
   // }}}
   // {{{ detachEvent()
-  detachEvent(strHandle, callback)
+  detachEvent(strHandle, callback, strKey = null)
   {
-    if (document.removeEventListener)
+    if (strKey && this.isDefined(this.m_events[strKey]))
     {
-      document.removeEventListener(strHandle, callback, false);
+      if (!callback && this.isDefined(this.m_events[strKey][strHandle]))
+      {
+        callback = this.m_events[strKey][strHandle];
+      }
+      delete this.m_events[strKey][strHandle];
+      if (Object.keys(this.m_events[strKey]).length === 0)
+      {
+        delete this.m_events[strKey];
+      }
     }
-    else
+    if (callback)
     {
-      document.detachEvent(strHandle, callback);
+      if (document.removeEventListener)
+      {
+        document.removeEventListener(strHandle, callback, false);
+      }
+      else
+      {
+        document.detachEvent(strHandle, callback);
+      }
     }
   }
   // }}}
@@ -1938,6 +1966,14 @@ class Common
             let c = null;
             if (this.isDefined(this.name) && this.name != '')
             {
+              if (this.isDefined(this.m_events[this.name]))
+              {
+                for (let [strHandle, func] of Object.entries(this.m_events[this.name]))
+                {
+                  document.removeEventListener(strHandle, func, false);
+                }
+                delete this.m_events[this.name];
+              }
               if (this.isDefined(this.m_listeners[this.name]))
               {
                 for (let [ev, func] of Object.entries(this.m_listeners[this.name]))

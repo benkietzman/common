@@ -25,7 +25,6 @@ export default
       c: c,
       bDeveloper: false,
       bDisabled: false,
-      bMain: false,
       nodes: {}
     });
     // ]]]
@@ -135,23 +134,19 @@ export default
     {
       s.info.v = 'Authenticating session...';
     }
-    if (!s.bMain)
+    c.attachEvent('appReady', (data) =>
     {
-      s.bMain = true;
-      c.attachEvent('appReady', (data) =>
+      s.info.v = null;
+      s.init();
+    }, 'Status');
+    c.attachEvent('commonWsMessage_' + a.m_strApplication, (data) =>
+    { 
+      if (!s.bDisabled && data.detail && data.detail.Action && data.detail.Action == 'status' && data.detail.Source)
       {
-        s.info.v = null;
-        s.init();
-      });
-      c.attachEvent('commonWsMessage_' + a.m_strApplication, (data) =>
-      { 
-        if (!s.bDisabled && data.detail && data.detail.Action && data.detail.Action == 'status' && data.detail.Source)
-        {
-          s.nodes[data.detail.Source] = data.detail;
-          s.u();
-        } 
-      });
-    }
+        s.nodes[data.detail.Source] = data.detail;
+        s.u();
+      } 
+    }, 'Status');
     // ]]]
   },
   // ]]]

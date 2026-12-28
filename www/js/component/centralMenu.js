@@ -15,7 +15,6 @@ export default
     {
       application: new Observable,
       c: c,
-      bMain: false,
       go: () =>
       {
         document.location.href = s.application.v.website;
@@ -51,14 +50,10 @@ export default
     };
     // }}}
     // {{{ main
-    if (!s.bMain)
+    c.attachEvent('commonWsReady_radial', (data) =>
     {
-      s.bMain = true;
-      c.attachEvent('commonWsReady_radial', (data) =>
-      {
-        s.apps();
-      });
-    }
+      s.apps();
+    }, 'centralMenu');
     if (c.m_ws['radial']?.Connected)
     {
       s.apps();

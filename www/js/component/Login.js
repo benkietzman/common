@@ -14,7 +14,6 @@ export default
     let s = c.store('Login',
     {
       c: c,
-      bMain: false,
       loginTypes: [],
     });
     // }}}
@@ -113,17 +112,13 @@ export default
     s.getLoginTypes();
     s.passkey();
     s.processLogin();
-    if (!s.bMain)
+    c.attachEvent('commonWsReady_' + c.application, (data) =>
     {
-      s.bMain = true;
-      c.attachEvent('commonWsReady_' + c.application, (data) =>
-      {
-        s.getLoginPasskeyRegister();
-        s.getLoginTypes();
-        s.passkey();
-        s.processLogin();
-      });
-    }
+      s.getLoginPasskeyRegister();
+      s.getLoginTypes();
+      s.passkey();
+      s.processLogin();
+    }, 'Login');
     // }}}
   },
   // }}}

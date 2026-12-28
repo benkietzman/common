@@ -139,31 +139,6 @@ export default
             }
             break;
           }
-          case '&':
-          {
-            h += '&amp;';
-            break;
-          }
-          case '<':
-          {
-            h += '&lt;';
-            break;
-          }
-          case '>':
-          {
-            h += '&gt;';
-            break;
-          }
-          case '"':
-          {
-            h += '&quot;';
-            break;
-          }
-          case "'":
-          {
-            h += '&#39;';
-            break;
-          }
           default:
           {
             h += m[n];

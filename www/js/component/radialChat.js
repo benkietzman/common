@@ -16,11 +16,13 @@ export default
     {
       c: c,
       blurred: false,
-      notify: false,
+      initialized: false,
       histories: {},
       history: [],
+      listenersBound: false,
       menu: false,
       message: null,
+      notify: false,
       user: new Observable,
       users: {}
     });
@@ -58,9 +60,11 @@ export default
     s.convert = (m) =>
     {
       let b = false;
+      let colorOpen = false;
       let h = '';
       let i = false;
       let u = false;
+      let colors = {'00': 'white', '01': 'black', '02': 'blue', '03': 'green', '04': 'red', '05': 'brown', '06': 'magenta', '07': 'orange', '08': 'yellow', '09': 'light-green', '10': 'cyan', '11': 'light-cyan', '12': 'light-blue', '13': 'pink', '14': 'grey', '15': 'light-grey'};
 
       for (let n = 0; n < m.length; n++)
       {
@@ -82,60 +86,28 @@ export default
           }
           case '\u0003':
           {
-            if ((n + 2) < m.length && s.isNumeric(m.substr((n + 1), 2)))
+            const fgCode = m.substr((n + 1), 2);
+            if ((n + 2) < m.length && colors[fgCode])
             {
-              h += '<span style="color:';
-              switch (m.substr((n + 1), 2))
+              if (colorOpen)
               {
-                case '00': h += 'white'; break;
-                case '01': h += 'black'; break;
-                case '02': h += 'blue'; break;
-                case '03': h += 'green'; break;
-                case '04': h += 'red'; break;
-                case '05': h += 'brown'; break;
-                case '06': h += 'magenta'; break;
-                case '07': h += 'orange'; break;
-                case '08': h += 'yellow'; break;
-                case '09': h += 'light-green'; break;
-                case '10': h += 'cyan'; break;
-                case '11': h += 'light-cyan'; break;
-                case '12': h += 'light-blue'; break;
-                case '13': h += 'pink'; break;
-                case '14': h += 'grey'; break;
-                case '15': h += 'light-grey'; break;
+                h += '</span>';
               }
-              h += ';';
-              if ((n + 5) < m.length && m[n + 3] == ',' && s.isNumeric(m.substr((n + 4), 2)))
+              h += '<span style="color:' + colors[fgCode] + ';';
+              const bgCode = m.substr((n + 4), 2);
+              if ((n + 5) < m.length && m[n + 3] == ',' && colors[bgCode])
               {
-                h += ' background:';
-                switch (m.substr((n + 4), 2))
-                {
-                  case '00': h += 'white'; break;
-                  case '01': h += 'black'; break;
-                  case '02': h += 'blue'; break;
-                  case '03': h += 'green'; break;
-                  case '04': h += 'red'; break;
-                  case '05': h += 'brown'; break;
-                  case '06': h += 'magenta'; break;
-                  case '07': h += 'orange'; break;
-                  case '08': h += 'yellow'; break;
-                  case '09': h += 'light-green'; break;
-                  case '10': h += 'cyan'; break;
-                  case '11': h += 'light-cyan'; break;
-                  case '12': h += 'light-blue'; break;
-                  case '13': h += 'pink'; break;
-                  case '14': h += 'grey'; break;
-                  case '15': h += 'light-grey'; break;
-                }
-                h += ';';
+                h += ' background:' + colors[bgCode] + ';';
                 n += 3;
               }
               h += ' border-radius: 10px; border-style:solid; border-width:0px;">';
+              colorOpen = true;
               n += 2;
             }
-            else
+            else if (colorOpen)
             {
               h += '</span>';
+              colorOpen = false;
             }
             break;
           }
@@ -167,20 +139,61 @@ export default
             }
             break;
           }
+          case '&':
+          {
+            h += '&amp;';
+            break;
+          }
+          case '<':
+          {
+            h += '&lt;';
+            break;
+          }
+          case '>':
+          {
+            h += '&gt;';
+            break;
+          }
+          case '"':
+          {
+            h += '&quot;';
+            break;
+          }
+          case "'":
+          {
+            h += '&#39;';
+            break;
+          }
           default:
           {
             h += m[n];
           }
         }
       }
+      if (colorOpen)
+      {
+        h += '</span>';
+      }
+      if (u)
+      {
+        h += '</u>';
+      }
+      if (i)
+      {
+        h += '</i>';
+      }
+      if (b)
+      {
+        h += '</b>';
+      }
 
       return h;
     };
     // ]]]
     // [[[ enter()
-    s.enter = () =>
+    s.enter = (ev) =>
     {
-      if (window.event.keyCode == 13)
+      if (ev && ev.key === 'Enter')
       {
         s.chat();
       }
@@ -195,117 +208,53 @@ export default
         s.histories[s.user.v] = [];
       }
       s.history = s.histories[s.user.v];
-      s.users[s.user.v].unread = 0;
+      if (s.users[s.user.v])
+      {
+        s.users[s.user.v].unread = 0;
+      }
       s.u();
       if (s.menu)
       {
-        document.getElementById('common_radial_message').focus();
-        document.getElementById('common_radial_history').scrollTop = document.getElementById('common_radial_history').scrollHeight;
+        let elHistory = document.getElementById('common_radial_history');
+        if (elHistory)
+        {
+          elHistory.scrollTop = elHistory.scrollHeight;
+        }
+        document.getElementById('common_radial_message')?.focus();
       }
     };
     // ]]]
     // [[[ init()
     s.init = async () =>
     {
-      c.attachEvent('commonWsMessage_'+c.application, (data) =>
+      if (!s.initialized)
       {
-        if (c.isDefined(data.detail) && c.isDefined(data.detail.Action) && c.isDefined(data.detail.User))
+        s.initialized = true;
+        c.attachEvent('commonWsMessage_'+c.application, (data) =>
         {
-          // [[[ chat
-          if (data.detail.Action == 'chat' && c.isDefined(data.detail.Message))
+          if (c.isDefined(data.detail) && c.isDefined(data.detail.Action) && c.isDefined(data.detail.User))
           {
-            let bFound = false;
-            if (!s.menu)
+            // [[[ chat
+            if (data.detail.Action == 'chat' && c.isDefined(data.detail.Message))
             {
-              s.notify = true;
-            }
-            if (!s.users[data.detail.User])
-            {
-              s.users[data.detail.User] = {icon: '&#x0001F4A1;', sessions: [], unread: 0};
-            }
-            s.users[data.detail.User].connected = true;
-            if (c.isDefined(s.users[data.detail.User].FirstName))
-            {
-              data.detail.FirstName = s.users[data.detail.User].FirstName;
-            }
-            if (c.isDefined(s.users[data.detail.User].LastName))
-            {
-              data.detail.LastName = s.users[data.detail.User].LastName;
-            }
-            if (c.isDefined(data.detail.FirstName))
-            {
-              s.users[data.detail.User].FirstName = data.detail.FirstName;
-            }
-            if (c.isDefined(data.detail.LastName))
-            {
-              s.users[data.detail.User].LastName = data.detail.LastName;
-            }
-            s.sort();
-            for (let i = 0; !bFound && i < s.users[data.detail.User].sessions.length; i++)
-            {
-              if (s.users[data.detail.User].sessions[i] == data.detail.wsRequestID)
+              let bFound = false;
+              if (!s.menu)
               {
-                bFound = true;
+                s.notify = true;
               }
-            }
-            if (!bFound)
-            {
-              s.users[data.detail.User].sessions.push(data.detail.wsRequestID);
-            }
-            if (s.user.v != data.detail.User)
-            {
-              s.notify = true;
-              s.users[data.detail.User].unread++;
-            }
-            if (!s.histories[data.detail.User])
-            {
-              s.histories[data.detail.User] = [];
-            }
-            data.detail.Message = s.convert(data.detail.Message);
-            s.histories[data.detail.User].push(data.detail);
-            while (s.histories[data.detail.User].length > 50)
-            {
-              s.histories[data.detail.User].shift();
-            }
-            s.u();
-            if (s.menu)
-            {
-              document.getElementById('common_radial_message').focus();
-              document.getElementById('common_radial_history').scrollTop = document.getElementById('common_radial_history').scrollHeight;
-            }
-            if (s.blurred && 'Notification' in window)
-            {
-              Notification.requestPermission((permission) =>
-              {
-                let strTitle = 'Radial Chat - ';
-                if (c.isDefined(data.detail.LastName))
-                {
-                  strTitle += data.detail.LastName + ', ';
-                }
-                if (c.isDefined(data.detail.FirstName))
-                {
-                  strTitle += data.detail.FirstName;
-                }
-                strTitle += ' (' + data.detail.User + ')';
-                let notification = new Notification(strTitle, {body: data.detail.Message, dir: 'auto'});
-                setTimeout(() =>
-                {
-                  notification.close();
-                }, 5000);
-              });
-            }
-          }
-          // ]]]
-          // [[[ connect
-          else if (data.detail.Action == 'connect')
-          {
-            if (c.getUserID() != data.detail.User)
-            {
               if (!s.users[data.detail.User])
               {
                 s.users[data.detail.User] = {icon: '&#x0001F4A1;', sessions: [], unread: 0};
               }
               s.users[data.detail.User].connected = true;
+              if (c.isDefined(s.users[data.detail.User].FirstName))
+              {
+                data.detail.FirstName = s.users[data.detail.User].FirstName;
+              }
+              if (c.isDefined(s.users[data.detail.User].LastName))
+              {
+                data.detail.LastName = s.users[data.detail.User].LastName;
+              }
               if (c.isDefined(data.detail.FirstName))
               {
                 s.users[data.detail.User].FirstName = data.detail.FirstName;
@@ -315,44 +264,127 @@ export default
                 s.users[data.detail.User].LastName = data.detail.LastName;
               }
               s.sort();
-              s.users[data.detail.User].sessions.push(data.detail.wsRequestID);
-              s.u();
-            }
-          }
-          // ]]]
-          // [[[ disconnect
-          else if (data.detail.Action == 'disconnect')
-          {
-            if (c.getUserID() != data.detail.User && s.users[data.detail.User])
-            {
-              let sessions = [];
-              for (let i = 0; i < s.users[data.detail.User].sessions.length; i++)
+              for (let i = 0; !bFound && i < s.users[data.detail.User].sessions.length; i++)
               {
-                if (s.users[data.detail.User].sessions[i] != data.detail.wsRequestID)
+                if (s.users[data.detail.User].sessions[i] == data.detail.wsRequestID)
                 {
-                  sessions.push(s.users[data.detail.User].sessions[i]);
+                  bFound = true;
                 }
               }
-              if (sessions.length > 0)
+              if (!bFound)
               {
-                s.users[data.detail.User].sessions = null;
-                s.users[data.detail.User].sessions = sessions;
+                s.users[data.detail.User].sessions.push(data.detail.wsRequestID);
               }
-              else
+              if (s.user.v != data.detail.User)
               {
-                s.users[data.detail.User].connected = false;
+                s.notify = true;
+                s.users[data.detail.User].unread++;
+              }
+              if (!s.histories[data.detail.User])
+              {
+                s.histories[data.detail.User] = [];
+              }
+              data.detail.Message = s.convert(data.detail.Message);
+              s.histories[data.detail.User].push(data.detail);
+              while (s.histories[data.detail.User].length > 50)
+              {
+                s.histories[data.detail.User].shift();
               }
               s.u();
               if (s.menu)
               {
-                document.getElementById('common_radial_message').focus();
-                document.getElementById('common_radial_history').scrollTop = document.getElementById('common_radial_history').scrollHeight;
+                let elHistory = document.getElementById('common_radial_history');
+                if (elHistory)
+                {
+                  elHistory.scrollTop = elHistory.scrollHeight;
+                }
+                document.getElementById('common_radial_message')?.focus();
+              }
+              if (s.blurred && 'Notification' in window)
+              {
+                Notification.requestPermission((permission) =>
+                {
+                  let strTitle = 'Radial Chat - ';
+                  if (c.isDefined(data.detail.LastName))
+                  {
+                    strTitle += data.detail.LastName + ', ';
+                  }
+                  if (c.isDefined(data.detail.FirstName))
+                  {
+                    strTitle += data.detail.FirstName;
+                  }
+                  strTitle += ' (' + data.detail.User + ')';
+                  let notification = new Notification(strTitle, {body: data.detail.Message, dir: 'auto'});
+                  setTimeout(() =>
+                  {
+                    notification.close();
+                  }, 5000);
+                });
               }
             }
+            // ]]]
+            // [[[ connect
+            else if (data.detail.Action == 'connect')
+            {
+              if (c.getUserID() != data.detail.User)
+              {
+                if (!s.users[data.detail.User])
+                {
+                  s.users[data.detail.User] = {icon: '&#x0001F4A1;', sessions: [], unread: 0};
+                }
+                s.users[data.detail.User].connected = true;
+                if (c.isDefined(data.detail.FirstName))
+                {
+                  s.users[data.detail.User].FirstName = data.detail.FirstName;
+                }
+                if (c.isDefined(data.detail.LastName))
+                {
+                  s.users[data.detail.User].LastName = data.detail.LastName;
+                }
+                s.sort();
+                s.users[data.detail.User].sessions.push(data.detail.wsRequestID);
+                s.u();
+              }
+            }
+            // ]]]
+            // [[[ disconnect
+            else if (data.detail.Action == 'disconnect')
+            {
+              if (c.getUserID() != data.detail.User && s.users[data.detail.User])
+              {
+                let sessions = [];
+                for (let i = 0; i < s.users[data.detail.User].sessions.length; i++)
+                {
+                  if (s.users[data.detail.User].sessions[i] != data.detail.wsRequestID)
+                  {
+                    sessions.push(s.users[data.detail.User].sessions[i]);
+                  }
+                }
+                if (sessions.length > 0)
+                {
+                  s.users[data.detail.User].sessions = null;
+                  s.users[data.detail.User].sessions = sessions;
+                }
+                else
+                {
+                  s.users[data.detail.User].connected = false;
+                }
+                s.u();
+                if (s.menu)
+                {
+                  let elHistory = document.getElementById('common_radial_history');
+                  if (elHistory)
+                  {
+                    elHistory.scrollTop = elHistory.scrollHeight;
+                  }
+                  document.getElementById('common_radial_message')?.focus();
+                }
+              }
+            }
+            // ]]]
           }
-          // ]]]
-        }
-      });
+        });
+      }
       s.users = null;
       s.users = {'radial_bot': {connected: true, FirstName: 'Radial', icon: '&#x0001F916;', sessions: [], unread: 0}};
       let response = await c.wsRequest(c.m_strAuthProtocol, {Interface: 'live', 'Function': 'list', Request: {Scope: 'all'}});
@@ -398,19 +430,18 @@ export default
     {
       if (s.menu)
       {
-        let history = document.getElementById('common_radial_history');
-        let maxWidth = document.documentElement.clientWidth - 80;
-        let maxHeight = document.documentElement.clientHeight - 240;
-        if (maxWidth > 800)
+        let elHistory = document.getElementById('common_radial_history');
+        if (elHistory)
         {
-          maxWidth = 800;
+          let maxWidth = Math.min(document.documentElement.clientWidth - 80, 800);
+          let maxHeight = document.documentElement.clientHeight - 240;
+          elHistory.style.minWidth = Math.min(maxWidth, 500) + 'px';
+          elHistory.style.maxWidth = maxWidth + 'px';
+          elHistory.style.minHeight = Math.min(maxHeight, 300) + 'px';
+          elHistory.style.maxHeight = maxHeight + 'px';
+          elHistory.scrollTop = elHistory.scrollHeight;
         }
-        history.style.minWidth = ((maxWidth > 500)?500:maxWidth) + 'px';
-        history.style.maxWidth = maxWidth + 'px';
-        history.style.minHeight = ((maxHeight > 300)?300:maxHeight) + 'px';
-        history.style.maxHeight = maxHeight + 'px';
-        history.scrollTop = history.scrollHeight;
-        document.getElementById('common_radial_message').focus();
+        document.getElementById('common_radial_message')?.focus();
       }
     };
     // ]]]
@@ -487,22 +518,26 @@ export default
     };
     // ]]]
     // [[[ main
-    c.attachEvent('commonWsConnected', (data) =>
+    if (!s.listenersBound)
     {
-      s.init();
-    });
-    window.addEventListener('resize', () =>
-    {
-      s.resize();
-    });
-    window.onblur = () =>
-    {
-      s.blurred = true;
-    };
-    window.onfocus = () =>
-    {
-      s.blurred = false;
-    };
+      s.listenersBound = true;
+      c.attachEvent('commonWsConnected', (data) =>
+      {
+        s.init();
+      });
+      window.addEventListener('resize', () =>
+      {
+        s.resize();
+      });
+      window.addEventListener('blur', () =>
+      {
+        s.blurred = true;
+      });
+      window.addEventListener('focus', () =>
+      {
+        s.blurred = false;
+      });
+    }
     // ]]]
   },
   // ]]]
@@ -531,7 +566,7 @@ export default
               </table>
             </div>
           </div>
-          <input type="text" class="form-control form-control-sm bg-primary-subtle border border-primary-subtle" id="common_radial_message" c-model="message" c-keyup="enter()" placeholder="Type message and hit enter..." style="font-family: monospace, monospace; margin-top: 10px;">
+          <input type="text" class="form-control form-control-sm bg-primary-subtle border border-primary-subtle" id="common_radial_message" c-model="message" c-keyup="enter(event)" placeholder="Type message and hit enter..." style="font-family: monospace, monospace; margin-top: 10px;">
         </div>
         {{/if}}
       </div>

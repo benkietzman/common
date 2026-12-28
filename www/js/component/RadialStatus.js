@@ -25,6 +25,7 @@ export default
       c: c,
       bDeveloper: false,
       bDisabled: false,
+      bMain: false,
       nodes: {}
     });
     // ]]]
@@ -68,7 +69,7 @@ export default
         let errApplication = {};
         if (c.wsResponse(resApplication, errApplication))
         {
-          let resApplicationDeveloper = await c.wsRequest('radial', {Interface: 'central', 'Function': 'isApplicationDeveloper', Request: {id: response.Response.id}});
+          let resApplicationDeveloper = await c.wsRequest('radial', {Interface: 'central', 'Function': 'isApplicationDeveloper', Request: {id: resApplication.Response.id}});
           let errApplicationDeveloper = {};
           if (c.wsResponse(resApplicationDeveloper, errApplicationDeveloper))
           {
@@ -102,7 +103,7 @@ export default
           let reqInterfaceStatus = {Interface: a.m_strInterface, 'Function': 'status', Request: {Node: nodes[i]}};
           if (nodes[i] != strNode)
           {
-            reqInterfaceStatusequest.Node = nodes[i];
+            reqInterfaceStatus.Node = nodes[i];
           }
           let resInterfaceStatus = await c.wsRequest('radial', reqInterfaceStatus);
           let errInterfaceStatus = {};
@@ -134,19 +135,23 @@ export default
     {
       s.info.v = 'Authenticating session...';
     }
-    c.attachEvent('appReady', (data) =>
+    if (!s.bMain)
     {
-      s.info.v = null;
-      s.init();
-    });
-    c.attachEvent('commonWsMessage_' + a.m_strApplication, (data) =>
-    { 
-      if (!s.bDisabled && data.detail && data.detail.Action && data.detail.Action == 'status' && data.detail.Source)
+      s.bMain = true;
+      c.attachEvent('appReady', (data) =>
       {
-        s.nodes[data.detail.Source] = data.detail;
-        s.u();
-      } 
-    });
+        s.info.v = null;
+        s.init();
+      });
+      c.attachEvent('commonWsMessage_' + a.m_strApplication, (data) =>
+      { 
+        if (!s.bDisabled && data.detail && data.detail.Action && data.detail.Action == 'status' && data.detail.Source)
+        {
+          s.nodes[data.detail.Source] = data.detail;
+          s.u();
+        } 
+      });
+    }
     // ]]]
   },
   // ]]]

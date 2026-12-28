@@ -15,6 +15,7 @@ export default
     {
       application: new Observable,
       c: c,
+      bMain: false,
       go: () =>
       {
         document.location.href = s.application.v.website;
@@ -26,8 +27,8 @@ export default
       }
     });
     // }}}
-    // {{{ main
-    s.applications = async () =>
+    // {{{ apps()
+    s.apps = async () =>
     {
       let response = await c.wsRequest(c.m_strAuthProtocol, {Interface: 'central', 'Function': 'applications', Request: {menu: 1, retired: 0}});
       let error = {};
@@ -48,13 +49,19 @@ export default
         c.render(id, this);
       }
     };
-    c.attachEvent('commonWsReady_radial', (data) =>
+    // }}}
+    // {{{ main
+    if (!s.bMain)
     {
-      s.applications();
-    });
-    if (c.m_ws['radial'].Connected)
+      s.bMain = true;
+      c.attachEvent('commonWsReady_radial', (data) =>
+      {
+        s.apps();
+      });
+    }
+    if (c.m_ws['radial']?.Connected)
     {
-      s.applications();
+      s.apps();
     }
     // }}}
   },

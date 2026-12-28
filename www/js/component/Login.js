@@ -14,6 +14,7 @@ export default
     let s = c.store('Login',
     {
       c: c,
+      bMain: false,
       loginTypes: [],
     });
     // }}}
@@ -76,9 +77,9 @@ export default
     };
     // }}}
     // {{{ processLoginKey()
-    s.processLoginKey = () =>
+    s.processLoginKey = (ev) =>
     {
-      if (window.event.keyCode == 13)
+      if (ev && ev.key === 'Enter')
       {
         s.processLogin();
       }
@@ -108,17 +109,21 @@ export default
     // }}}
     // {{{ main
     c.setMenu('Login', null);
-    c.attachEvent('commonWsReady_' + c.application, (data) =>
-    {
-      s.getLoginPasskeyRegister();
-      s.getLoginTypes();
-      s.passkey();
-      s.processLogin();
-    });
     s.getLoginPasskeyRegister();
     s.getLoginTypes();
     s.passkey();
     s.processLogin();
+    if (!s.bMain)
+    {
+      s.bMain = true;
+      c.attachEvent('commonWsReady_' + c.application, (data) =>
+      {
+        s.getLoginPasskeyRegister();
+        s.getLoginTypes();
+        s.passkey();
+        s.processLogin();
+      });
+    }
     // }}}
   },
   // }}}
@@ -151,7 +156,7 @@ export default
                 User
               </div>
               <div class="col">
-                <input class="form-control" type="text" c-model="c.login.login.userid" maxlength="20" c-keyup="processLoginKey()" autofocus>
+                <input class="form-control" type="text" c-model="c.login.login.userid" maxlength="20" c-keyup="processLoginKey(event)" autofocus>
               </div>
             </div>
             <div class="row" style="margin-top: 10px;">
@@ -159,7 +164,7 @@ export default
                 Password
               </div>
               <div class="col">
-                <input class="form-control" type="password" c-model="c.login.login.password" maxlength="64" c-keyup="processLoginKey()">
+                <input class="form-control" type="password" c-model="c.login.login.password" maxlength="64" c-keyup="processLoginKey(event)">
               </div>
             </div>
           </div>

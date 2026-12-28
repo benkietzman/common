@@ -12,7 +12,8 @@ export default
     let c = common;
     let s = c.store('footer',
     {
-      c: c
+      c: c,
+      bMain: false
     });
     s.footer = async () =>
     {
@@ -26,11 +27,15 @@ export default
       c.dispatchEvent('commonFooterReady', null);
       c.render(id, this);
     };
-    c.attachEvent('commonWsReady_radial', (data) =>
+    if (!s.bMain)
     {
-      s.footer();
-    });
-    if (c.m_ws['radial'].Connected)
+      s.bMain = true;
+      c.attachEvent('commonWsReady_radial', (data) =>
+      {
+        s.footer();
+      });
+    }
+    if (c.m_ws['radial']?.Connected)
     {
       s.footer();
     }

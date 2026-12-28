@@ -15,11 +15,11 @@ export default
     let s = c.store('radialChat',
     {
       c: c,
+      bBound: false,
+      bMain: false,
       blurred: false,
-      initialized: false,
       histories: {},
       history: [],
-      listenersBound: false,
       menu: false,
       message: null,
       notify: false,
@@ -202,9 +202,9 @@ export default
     // [[[ init()
     s.init = async () =>
     {
-      if (!s.initialized)
+      if (!s.bInit)
       {
-        s.initialized = true;
+        s.bInit = true;
         c.attachEvent('commonWsMessage_'+c.application, (data) =>
         {
           if (c.isDefined(data.detail) && c.isDefined(data.detail.Action) && c.isDefined(data.detail.User))
@@ -498,9 +498,9 @@ export default
     };
     // ]]]
     // [[[ main
-    if (!s.listenersBound)
+    if (!s.bMain)
     {
-      s.listenersBound = true;
+      s.bMain = true;
       c.attachEvent('commonWsConnected', (data) =>
       {
         s.init();

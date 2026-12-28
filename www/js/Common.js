@@ -468,6 +468,10 @@ class Common
     {
       this.removeInterval(controller, name);
     }
+    if (!this.isDefined(this.m_intervals[controller]))
+    {
+      this.m_intervals[controller] = {};
+    }
     this.m_intervals[controller][name] = setInterval(func, interval);
   }
   // }}}

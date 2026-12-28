@@ -481,55 +481,44 @@ class Common
   }
   // }}}
   // {{{ auth()
-  auth()
+  async auth()
   {
     if (this.m_bJwt)
     {
       if (window.localStorage.getItem('sl_wsJwt'))
       {
-        let request = {Interface: 'secure', Section: 'secure', 'Function': 'auth', wsJwt: window.localStorage.getItem('sl_wsJwt'), Request: {}};
-        this.wsRequest(this.m_strAuthProtocol, request).then((response) =>
+        let resAuth = await this.wsRequest(this.m_strAuthProtocol, {Interface: 'secure', Section: 'secure', 'Function': 'auth', wsJwt: window.localStorage.getItem('sl_wsJwt'), Request: {}});
+        let errAuth = {};
+        if (this.wsResponse(resAuth, errAuth))
         {
-          let error = {};
-          if (this.wsResponse(response, error))
+          this.m_auth = null;
+          this.m_auth = resAuth.Response;
+          this.m_bHaveAuth = true;
+          this.dispatchEvent('commonAuthReady', null);
+          this.dispatchEvent('resetMenu', null);
+          if (this.isValid())
           {
-            this.m_auth = null;
-            this.m_auth = response.Response;
-            this.m_bHaveAuth = true;
-            this.dispatchEvent('commonAuthReady', null);
-            this.dispatchEvent('resetMenu', null);
-            if (this.isValid())
-            {
-              if (!this.m_wsRequestID && !this.m_bConnecting)
-              {
-                this.m_bConnecting = true;
-                let request = {Interface: 'live', 'Function': 'connect'};
-                request.Request = {};
-                this.wsRequest(this.m_strAuthProtocol, request).then((response) =>
-                {
-                  let error = {};
-                  if (this.wsResponse(response, error))
-                  {
-                    this.m_wsRequestID = response.wsRequestID;
-                    this.m_bConnecting = false;
-                    this.dispatchEvent('commonWsConnected', null);
-                  }
-                });
-              }
-            }
-            else if (this.m_wsRequestID)
+            if (!this.m_wsRequestID && !this.m_bConnecting)
             {
               this.m_bConnecting = true;
-              let request = {Interface: 'live', 'Function': 'disconnect', wsRequestID: this.m_wsRequestID};
-              request.Request = {};
-              this.wsRequest(this.m_strAuthProtocol, request).then((response) =>
+              let resConnect = await this.wsRequest(this.m_strAuthProtocol, {Interface: 'live', 'Function': 'connect', Request: {}});
+              let errConnect = {};
+              if (this.wsResponse(resConnect, errConnect))
               {
-                this.m_wsRequestID = null;
+                this.m_wsRequestID = response.wsRequestID;
                 this.m_bConnecting = false;
-              });
+                this.dispatchEvent('commonWsConnected', null);
+              }
             }
           }
-        });
+          else if (this.m_wsRequestID)
+          {
+            this.m_bConnecting = true;
+            let resDisconnect = await this.wsRequest(this.m_strAuthProtocol, {Interface: 'live', 'Function': 'disconnect', wsRequestID: this.m_wsRequestID, Request: {}});
+            this.m_wsRequestID = null;
+            this.m_bConnecting = false;
+          }
+        }
       }
       else
       {
@@ -539,18 +528,16 @@ class Common
     }
     else
     {
-      this.request('auth', null, (response) =>
+      let resAuth = await this.request('auth', null);
+      let errAuth = {};
+      if (this.response(resAuth, errAuth))
       {
-        let error = {};
-        if (this.response(response, error))
-        {
-          this.m_auth = null;
-          this.m_auth = response.Response.out;
-          this.m_bHaveAuth = true;
-          this.dispatchEvent('commonAuthReady', null);
-          this.dispatchEvent('resetMenu', null);
-        }
-      });
+        this.m_auth = null;
+        this.m_auth = resAuth.Response.out;
+        this.m_bHaveAuth = true;
+        this.dispatchEvent('commonAuthReady', null);
+        this.dispatchEvent('resetMenu', null);
+      }
     }
   }
   // }}}
@@ -569,7 +556,7 @@ class Common
       {
         name = id;
       }
-      let s = common.getStore(name);
+      let s = this.getStore(name);
       if (this.isObject(s))
       {
         document.querySelectorAll('#' + id + ' [c-model]').forEach(e =>
@@ -1719,159 +1706,82 @@ class Common
   }
   // }}}
   // {{{ processLogin()
-  processLogin(passkey)
+  async processLogin(passkey)
   {
     this.login.info = 'Processing login...';
     this.login.showForm = false;
     this.render(this.id, 'Login', this.component);
     if (this.m_bJwt)
     {
-      let request = null;
-      request = {Interface: 'secure', Section: 'secure', 'Function': 'getSecurityModule', Request: {}};
-      this.wsRequest(this.m_strAuthProtocol, request).then((response) =>
+      let resSecurityModule = await this.wsRequest(this.m_strAuthProtocol, {Interface: 'secure', Section: 'secure', 'Function': 'getSecurityModule', Request: {}});
+      if (this.m_strLoginType == '')
       {
-        if (this.m_strLoginType == '')
+        this.m_strLoginType = 'password';
+        this.m_strLoginTitle = '';
+        this.m_bLoginRemote = false;
+        if (this.isDefined(resSecurityModule.Response) && this.isDefined(resSecurityModule.Response.Module) && resSecurityModule.Response.Module != '')
         {
-          this.m_strLoginType = 'password';
-          this.m_strLoginTitle = '';
-          this.m_bLoginRemote = false;
-          if (this.isDefined(response.Response) && this.isDefined(response.Response.Module) && response.Response.Module != '')
+          this.m_strLoginType = resSecurityModule.Response.Module;
+          if (this.isDefined(resSecurityModule.Response.Title) && resSecurityModule.Response.Title != '')
           {
-            this.m_strLoginType = response.Response.Module;
-            if (this.isDefined(response.Response.Title) && response.Response.Title != '')
-            {
-              this.m_strLoginTitle = response.Response.Title;
-            }
-            if (this.isDefined(response.Response.Remote) && response.Response.Remote)
-            {
-              this.m_bLoginRemote = ((response.Response.Remote == 1)?true:false);
-            }
+            this.m_strLoginTitle = resSecurityModule.Response.Title;
+          }
+          if (this.isDefined(resSecurityModule.Response.Remote) && resSecurityModule.Response.Remote)
+          {
+            this.m_bLoginRemote = ((resSecurityModule.Response.Remote == 1)?true:false);
           }
         }
-        fetch('/include/common_addons/auth/modules.json',
-        {
-          method: 'GET',
-          headers:
-          {
-            'Content-Type': 'application/json'
-          }
-        })
-        .then((response) =>
-        {
-          let request = null;
-          response = ((response.status == 200)?response.json():{});
-          request = {Interface: 'secure', Section: 'secure', 'Function': 'process', Request: this.simplify(this.login.login)};
-          if (passkey !== null)
-          {
-            request.Request.passkey = passkey;
-          }
-          request.Request.Type = this.m_strLoginType;
-          if (window.localStorage.getItem('sl_uniqueID'))
-          {
-            request.Request.UniqueID = window.localStorage.getItem('sl_uniqueID');
-          }
-          if (this.isDefined(response[this.m_strLoginType]) && this.isDefined(response[this.m_strLoginType]['cookie']) && this.isCookie(response[this.m_strLoginType]['cookie']))
-          {
-            request.Request.Data = this.getCookie(response[this.m_strLoginType]['cookie']);
-          }
-          this.wsRequest(this.m_strAuthProtocol, request).then((response) =>
-          {
-            let error = {};
-            this.login.info = null;
-            if (this.wsResponse(response, error))
-            {
-              if (this.isDefined(response.Error))
-              {
-                if (this.isDefined(response.Error.Message) && response.Error.Message.length > 0 && response.Error.Message.search('Please provide') == -1)
-                {
-                  this.login.message = response.Error.Message;
-                }
-                else if (response.Error.length > 0 && response.Error.search('Please provide') == -1)
-                {
-                  this.login.message = response.Error;
-                }
-              }
-              if (this.isDefined(response.Response.auth))
-              {
-                this.m_auth = null;
-                this.m_auth = response.Response.auth;
-                this.m_bHaveAuth = true;
-                if (this.isDefined(response.Response.jwt))
-                {
-                  window.localStorage.setItem('sl_wsJwt', response.Response.jwt);
-                }
-                if (!this.m_bLoginRemote)
-                {
-                  this.login.showForm = true;
-                }
-                if (this.isValid())
-                {
-                  this.dispatchEvent('resetMenu', null);
-                  document.location.href = this.getRedirectPath();
-                }
-                else
-                {
-                  this.login.info = 'Processing login...';
-                  let request = {Interface: 'secure', Section: 'secure', 'Function': 'login'};
-                  request.Request = {Type: this.m_strLoginType, Return: document.location.href};
-                  this.wsRequest(this.m_strAuthProtocol, request).then((response) =>
-                  {
-                    let error = {};
-                    this.login.info = null;
-                    if (this.wsResponse(response, error))
-                    {
-                      if (common.isDefined(response.Response))
-                      {
-                        if (common.isDefined(response.Response.UniqueID) && response.Response.UniqueID.length > 0)
-                        {
-                          window.localStorage.setItem('sl_uniqueID', response.Response.UniqueID);
-                        }
-                        this.dispatchEvent('resetMenu', null);
-                        if (this.isDefined(response.Response.Redirect) && response.Response.Redirect.length > 0)
-                        {
-                          this.login.reroutePath = response.Response.Redirect;
-                          this.setRerouteTimeout();
-                        }
-                      }
-                    }
-                    else
-                    {
-                      this.login.message = error.message;
-                    }
-                    this.render(this.id, 'Login', this.component);
-                  });
-                }
-              }
-              if (this.isDefined(error.message))
-              {
-                this.login.message = error.message;
-              }
-            }
-            else
-            {
-              this.login.message = error.message;
-            }
-            this.render(this.id, 'Login', this.component);
-          });
-        });
-      });
-    }
-    else
-    {
-      this.login.Application = this.application;
-      if (this.m_strLoginType != '')
-      {
-        this.login.LoginType = this.m_strLoginType;
       }
-      this.request('authProcessLogin', this.simplify(this.login.login), (result) =>
+      let modules = {};
+      try
       {
-        let error = {};
-        this.login.info = null;
-        if (this.response(result, error))
+        let resModules = await fetch('/include/common_addons/auth/modules.json', {method: 'GET', headers: {'Content-Type': 'application/json'}});
+        if (resModules.status === 200)
         {
-          this.m_auth = null;
-          this.m_auth = result.data.Response.out;
+          modules = await resModules.json();
+        }
+      }
+      catch (e)
+      {
+      }
+      let reqProcess = {Interface: 'secure', Section: 'secure', 'Function': 'process', Request: this.simplify(this.login.login)};
+      if (passkey !== null)
+      {
+        reqProcess.Request.passkey = passkey;
+      }
+      reqProcess.Request.Type = this.m_strLoginType;
+      if (window.localStorage.getItem('sl_uniqueID'))
+      {
+        reqProcess.Request.UniqueID = window.localStorage.getItem('sl_uniqueID');
+      }
+      if (this.isDefined(modules[this.m_strLoginType]) && this.isDefined(modules[this.m_strLoginType]['cookie']) && this.isCookie(modules[this.m_strLoginType]['cookie']))
+      {
+        reqProcess.Request.Data = this.getCookie(modules[this.m_strLoginType]['cookie']);
+      }
+      let resProcess = await this.wsRequest(this.m_strAuthProtocol, reqProcess);
+      let error = {};
+      this.login.info = null;
+      if (this.wsResponse(resProcess, error))
+      {
+        if (this.isDefined(resProcess.Error))
+        {
+          if (this.isDefined(resProcess.Error.Message) && resProcess.Error.Message.length > 0 && resProcess.Error.Message.search('Please provide') == -1)
+          {
+            this.login.message = resProcess.Error.Message;
+          }
+          else if (typeof resProcess.Error === 'string' && resProcess.Error.length > 0 && resProcess.Error.search('Please provide') == -1)
+          {
+            this.login.message = resProcess.Error;
+          }
+        }
+        if (this.isDefined(resProcess.Response.auth))
+        {
+          this.m_auth = resProcess.Response.auth;
           this.m_bHaveAuth = true;
+          if (this.isDefined(resProcess.Response.jwt))
+          {
+            window.localStorage.setItem('sl_wsJwt', resProcess.Response.jwt);
+          }
           if (!this.m_bLoginRemote)
           {
             this.login.showForm = true;
@@ -1883,142 +1793,191 @@ class Common
           }
           else
           {
-            let login = {};
-            login.Application = this.application;
-            if (this.m_strLoginType != '')
+            this.login.info = 'Processing login...';
+            let resLogin = await this.wsRequest(this.m_strAuthProtocol, {Interface: 'secure', Section: 'secure', 'Function': 'login', Request: {Type: this.m_strLoginType, Return: document.location.href}});
+            let error = {};
+            this.login.info = null;
+            if (this.wsResponse(resLogin, error))
             {
-              login.LoginType = this.m_strLoginType;
+              if (this.isDefined(resLogin.Response))
+              {
+                if (this.isDefined(resLogin.Response.UniqueID) && resLogin.Response.UniqueID.length > 0)
+                {
+                  window.localStorage.setItem('sl_uniqueID', resLogin.Response.UniqueID);
+                }
+                this.dispatchEvent('resetMenu', null);
+                if (this.isDefined(resLogin.Response.Redirect) && resLogin.Response.Redirect.length > 0)
+                {
+                  this.login.reroutePath = resLogin.Response.Redirect;
+                  this.setRerouteTimeout();
+                }
+              }
             }
-            login.Redirect = this.getRedirectPath();
-            this.request('authLogin', login, (result) =>
+            else
             {
-              let error = {};
-              this.login.info = null;
-              if (this.response(result, error))
-              {
-                if (this.isDefined(result.data.Response.out.Status) && result.data.Response.out.Status == 'okay')
-                {
-                  if (this.isDefined(result.data.Response.out.Redirect) && result.data.Response.out.Redirect.length > 0)
-                  {
-                    this.dispatchEvent('resetMenu', null);
-                    this.login.reroutePath = result.data.Response.out.Redirect;
-                    this.setRerouteTimeout();
-                  }
-                }
-                else if (this.isDefined(result.data.Response.out.Error) && result.data.Response.out.Error.length > 0)
-                {
-                  this.login.message = result.data.Response.out.Error;
-                }
-                else
-                {
-                  this.login.message = 'Encountered an unknown error.';
-                }
-              }
-              else
-              {
-                this.login.message = error.message;
-              }
-              this.render(this.id, 'Login', this.component);
-            });
+              this.login.message = error.message;
+            }
+            this.render(this.id, 'Login', this.component);
           }
         }
-        else
+        if (this.isDefined(error.message))
         {
           this.login.message = error.message;
         }
-        this.render(this.id, 'Login', this.component);
-      });
+      }
+      else
+      {
+        this.login.message = error.message;
+      }
+      this.render(this.id, 'Login', this.component);
+    }
+    else
+    {
+      this.login.Application = this.application;
+      if (this.m_strLoginType != '')
+      {
+        this.login.LoginType = this.m_strLoginType;
+      }
+      let resAuthProcessLogin = await this.request('authProcessLogin', this.simplify(this.login.login));
+      let errAuthProcessLogin = {};
+      this.login.info = null;
+      if (this.response(resAuthProcessLogin, errAuthProcessLogin))
+      {
+        this.m_auth = null;
+        this.m_auth = resAuthProcessLogin.data.Response.out;
+        this.m_bHaveAuth = true;
+        if (!this.m_bLoginRemote)
+        {
+          this.login.showForm = true;
+        }
+        if (this.isValid())
+        {
+          this.dispatchEvent('resetMenu', null);
+          document.location.href = this.getRedirectPath();
+        }
+        else
+        {
+          let reqAuthLogin = {};
+          reqAuthLogin.Application = this.application;
+          if (this.m_strLoginType != '')
+          {
+            reqAuthLogin.LoginType = this.m_strLoginType;
+          }
+          reqAuthLogin.Redirect = this.getRedirectPath();
+          let resAuthLogin = await request('authLogin', reqAuthLogin);
+          let errAuthLogin = {};
+          this.login.info = null;
+          if (this.response(resAuthLogin, errAuthLogin))
+          {
+            if (this.isDefined(resAuthLogin.data.Response.out.Status) && resAuthLogin.data.Response.out.Status == 'okay')
+            {
+              if (this.isDefined(resAuthLogin.data.Response.out.Redirect) && resAuthLogin.data.Response.out.Redirect.length > 0)
+              {
+                this.dispatchEvent('resetMenu', null);
+                this.login.reroutePath = resAuthLogin.data.Response.out.Redirect;
+                this.setRerouteTimeout();
+              }
+            }
+            else if (this.isDefined(resAuthLogin.data.Response.out.Error) && resAuthLogin.data.Response.out.Error.length > 0)
+            {
+              this.login.message = resAuthLogin.data.Response.out.Error;
+            }
+            else
+            {
+              this.login.message = 'Encountered an unknown error.';
+            }
+          }
+          else
+          {
+            this.login.message = errAuthLogin.message;
+          }
+          this.render(this.id, 'Login', this.component);
+        }
+      }
+      else
+      {
+        this.login.message = errAuthProcessLogin.message;
+      }
+      this.render(this.id, 'Login', this.component);
     }
   }
   // }}}
   // {{{ processLogout()
-  processLogout()
+  async processLogout()
   {
     this.logout.info = 'Processing logout...';
     if (this.isValid())
     {
       if (this.m_bJwt)
       {
-        let request = null;
-        request = {Interface: 'secure', Section: 'secure', 'Function': 'getSecurityModule', Request: {}};
-        this.wsRequest(this.m_strAuthProtocol, request).then((response) =>
+        let resSecurityModule = await this.wsRequest(this.m_strAuthProtocol, {Interface: 'secure', Section: 'secure', 'Function': 'getSecurityModule', Request: {}});
+        this.logout.info = null;
+        if (this.m_strLoginType == '')
         {
-          this.logout.info = null;
-          if (this.m_strLoginType == '')
+          this.m_strLoginType = 'password';
+          if (this.isDefined(resSecurityModule.Response) && this.isDefined(resSecurityModule.Response.Module) && resSecurityModule.Response.Module != '')
           {
-            this.m_strLoginType = 'password';
-            if (this.isDefined(response.Response) && this.isDefined(response.Response.Module) && response.Response.Module != '')
-            {
-              this.m_strLoginType = response.Response.Module;
-            }
+            this.m_strLoginType = resSecurityModule.Response.Module;
           }
-          let request = {Interface: 'secure', Section: 'secure', 'Function': 'logout'};
-          request.Request = {Type: this.m_strLoginType, Return: this.getRedirectPath()};
-          this.wsRequest(this.m_strAuthProtocol, request).then((response) =>
+        }
+        let resLogout = await this.wsRequest(this.m_strAuthProtocol, {Interface: 'secure', Section: 'secure', 'Function': 'logout', Request: {Type: this.m_strLoginType, Return: this.getRedirectPath()}});
+        let errLogout = {};
+        this.logout.info = null;
+        if (this.wsResponse(resLogout, errLogout))
+        {
+          this.m_bHaveAuth = false;
+          this.m_auth = null;
+          this.m_auth = {admin: false, apps: {}};
+          window.localStorage.removeItem('sl_wsJwt');
+          window.localStorage.removeItem('sl_uniqueID');
+          this.dispatchEvent('resetMenu', null);
+          if (this.isDefined(resLogout.Response.Redirect) && resLogout.Response.Redirect.length > 0)
           {
-            let error = {};
-            this.logout.info = null;
-            if (this.wsResponse(response, error))
-            {
-              this.m_bHaveAuth = false;
-              this.m_auth = null;
-              this.m_auth = {admin: false, apps: {}};
-              window.localStorage.removeItem('sl_wsJwt');
-              window.localStorage.removeItem('sl_uniqueID');
-              this.dispatchEvent('resetMenu', null);
-              if (this.isDefined(response.Response.Redirect) && response.Response.Redirect.length > 0)
-              {
-                document.location.href = response.Response.Redirect;
-              }
-            }
-            else
-            {
-              this.logout.message = error.message;
-            }
-          });
-        });
+            document.location.href = resLogout.Response.Redirect;
+          }
+        }
+        else
+        {
+          this.logout.message = errLogout.message;
+        }
       }
       else
       {
-        let logout = {};
-        logout.Application = this.getApplication();
+        let reqAuthLogout = {Application: this.getApplication(), Redirect: this.getRedirectPath()};
         if (this.m_strLoginType != '')
         {
           logout.LoginType = this.m_strLoginType;
         }
-        logout.Redirect = this.getRedirectPath();
-        this.request('authLogout', logout, (result) =>
+        let resAuthLogout = await this.request('authLogout', reqAuthLogout);
+        let errAuthLogout = {};
+        this.logout.info = null;
+        if (this.response(resAuthLogout, errAuthLogout))
         {
-          let error = {};
-          this.logout.info = null;
-          if (this.response(result, error))
+          if (this.isDefined(resAuthLogout.data.Response.out.Status) && resAuthLogout.data.Response.out.Status == 'okay')
           {
-            if (common.isDefined(result.data.Response.out.Status) && result.data.Response.out.Status == 'okay')
+            if (this.isDefined(resAuthLogout.data.Response.out.Redirect) && resAuthLogout.data.Response.out.Redirect.length > 0)
             {
-              if (common.isDefined(result.data.Response.out.Redirect) && result.data.Response.out.Redirect.length > 0)
-              {
-                this.dispatchEvent('resetMenu', null);
-                document.location.href = result.data.Response.out.Redirect;
-              }
-              else
-              {
-                this.logout.message = 'Redirect not found.';
-              }
-            }
-            else if (this.isDefined(result.data.Response.out.Error) && result.data.Response.out.Error.length > 0)
-            {
-              this.logout.message = result.data.Response.out.Error;
+              this.dispatchEvent('resetMenu', null);
+              document.location.href = resAuthLogout.data.Response.out.Redirect;
             }
             else
             {
-              this.logout.message = 'Encountered an unknown error.';
+              this.logout.message = 'Redirect not found.';
             }
+          }
+          else if (this.isDefined(resAuthLogout.data.Response.out.Error) && resAuthLogout.data.Response.out.Error.length > 0)
+          {
+            this.logout.message = resAuthLogout.data.Response.out.Error;
           }
           else
           {
-            this.logout.message = error.message;
+            this.logout.message = 'Encountered an unknown error.';
           }
-        });
+        }
+        else
+        {
+          this.logout.message = errAuthLogout.message;
+        }
       }
     }
     else
@@ -2145,7 +2104,7 @@ class Common
         component = name;
         name = id;
       }
-      let s = common.getStore(name);
+      let s = this.getStore(name);
       document.getElementById(id).innerHTML = Handlebars.compile(component.template)(s);
       document.querySelectorAll('#' + id + ' [autofocus]').forEach(e =>
       {
@@ -2181,9 +2140,11 @@ class Common
   }
   // }}}
   // {{{ request()
-  request(strFunction, request, callback)
+  async request(strFunction, request, callback)
   {
+    let result = null;;
     let strScript = null;
+
     if (this.isDefined(this.script))
     {
       strScript = this.script;
@@ -2200,18 +2161,15 @@ class Common
       {
         data.Arguments = request;
       }
-      fetch(strScript,
+      let response = await fetch(strScript, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data)});
+      result = await response.json();
+      if (typeof callback === 'function')
       {
-        method: 'POST',
-        headers:
-        {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify(data)
-      })
-      .then(response => response.json())
-      .then(callback);
+        callback(result);
+      }
     }
+
+    return result;
   }
   // }}}
   // {{{ resetMenu()
@@ -2536,11 +2494,11 @@ class Common
   setRerouteTimeoutIter()
   {
     let strMessage = 'Redirecting ';
-    common.login.count--;
-    if (common.login.count > 0)
+    this.login.count--;
+    if (this.login.count > 0)
     {
-      strMessage += 'in ' + common.login.count + ' second';
-      if (common.login.count != 1)
+      strMessage += 'in ' + this.login.count + ' second';
+      if (this.login.count != 1)
       {
         strMessage += 's';
       }
@@ -2550,14 +2508,14 @@ class Common
       strMessage += 'now';
     }
     strMessage += '...';
-    common.login.rerouteMessage.v = strMessage;
-    if (common.login.count > 0)
+    this.login.rerouteMessage.v = strMessage;
+    if (this.login.count > 0)
     {
-      common.login.rerouteTimeout = setTimeout(common.setRerouteTimeoutIter, 1000);
+      this.login.rerouteTimeout = setTimeout(this.setRerouteTimeoutIter, 1000);
     }
     else
     {
-      document.location.href = common.login.reroutePath;
+      document.location.href = this.login.reroutePath;
     }
   }
   // }}}

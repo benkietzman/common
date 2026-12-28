@@ -15,7 +15,7 @@ export default
     let s = c.store('radialChat',
     {
       c: c,
-      bBound: false,
+      bInit: false,
       bMain: false,
       blurred: false,
       histories: {},

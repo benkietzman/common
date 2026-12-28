@@ -934,7 +934,7 @@ class Common
     {
       req.Request.Request = request;
     }
-    return this.wsRequest(strName, req, timeoutMs);
+    return this.wsRequest(strName, req, nTimeout);
   }
   // }}}
   // {{{ flowResponse()
@@ -983,58 +983,23 @@ class Common
   // {{{ formatByteShort()
   formatByteShort(value, decimalLength, thousandsSep, decimalSep)
   {
-    let bNegative = false;
     let nNumber = Number(value);
-    let strSuffix = '';
+    let bNegative = (nNumber < 0);
+    let unitIndex = 0;
+    let units = ['', 'KB', 'MB', 'GB', 'TB', 'PB', 'EB', 'ZB', 'YB'];
 
-    if (nNumber < 0)
+    if (bNegative)
     {
-      bNegative = true;
       nNumber *= -1;
     }
-    if (nNumber >= 1024)
+    while (nNumber >= 1024 && unitIndex < (units.length - 1))
     {
-      strSuffix = 'KB';
       nNumber /= 1024;
-      if (nNumber >= 1024)
-      {
-        strSuffix = 'MB';
-        nNumber /= 1024;
-        if (nNumber >= 1024)
-        {
-          strSuffix = 'GB';
-          nNumber /= 1024;
-          if (nNumber >= 1024)
-          {
-            strSuffix = 'TB';
-            nNumber /= 1024;
-            if (nNumber >= 1024)
-            {
-              strSuffix = 'PB';
-              nNumber /= 1024;
-              if (nNumber >= 1024)
-              {
-                strSuffix = 'EB';
-                nNumber /= 1024;
-                if (nNumber >= 1024)
-                {
-                  strSuffix = 'ZB';
-                  nNumber /= 1024;
-                  if (nNumber >= 1024)
-                  {
-                    strSuffix = 'YB';
-                    nNumber /= 1024;
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
+      unitIndex++;
     }
     nNumber = this.formatNumber(nNumber, decimalLength, thousandsSep, decimalSep);
 
-    return ((bNegative)?'-':'') + nNumber + strSuffix;
+    return ((bNegative)?'-':'') + nNumber + units[unitIndex];
   }
   // }}}
   // {{{ formatNumber()
@@ -1060,68 +1025,22 @@ class Common
   // {{{ formatNumberShort()
   formatNumberShort(value, decimalLength, thousandsSep, decimalSep)
   {
-    let bNegative = false;
     let nNumber = Number(value);
-    let strSuffix = '';
-
-    if (nNumber < 0)
+    let bNegative = (nNumber < 0);
+    let unitIndex = 0;
+    let units = ['', 'K', 'M', 'B', 'T', 'P', 'E', 'Z', 'Y', 'R', 'Q'];
+    if (bNegative)
     {
-      bNegative = true;
       nNumber *= -1;
     }
-    if (nNumber >= 1000)
+    while (nNumber >= 1000 && unitIndex < (units.length - 1))
     {
-      strSuffix = 'K';
       nNumber /= 1000;
-      if (nNumber >= 1000)
-      {
-        strSuffix = 'M';
-        nNumber /= 1000;
-        if (nNumber >= 1000)
-        {
-          strSuffix = 'B';
-          nNumber /= 1000;
-          if (nNumber >= 1000)
-          {
-            strSuffix = 'T';
-            nNumber /= 1000;
-            if (nNumber >= 1000)
-            {
-              strSuffix = 'P';
-              nNumber /= 1000;
-              if (nNumber >= 1000)
-              {
-                strSuffix = 'E';
-                nNumber /= 1000;
-                if (nNumber >= 1000)
-                {
-                  strSuffix = 'Z';
-                  nNumber /= 1000;
-                  if (nNumber >= 1000)
-                  {
-                    strSuffix = 'Y';
-                    nNumber /= 1000;
-                    if (nNumber >= 1000)
-                    {
-                      strSuffix = 'R';
-                      nNumber /= 1000;
-                      if (nNumber >= 1000)
-                      {
-                        strSuffix = 'Q';
-                        nNumber /= 1000;
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
+      unitIndex++;
     }
     nNumber = this.formatNumber(nNumber, decimalLength, thousandsSep, decimalSep);
 
-    return ((bNegative)?'-':'') + nNumber + strSuffix;
+    return ((bNegative)?'-':'') + nNumber + units[unitIndex];
   }
   // }}}
   // {{{ getCookie()
@@ -1644,7 +1563,7 @@ class Common
             reqAuthLogin.LoginType = this.m_strLoginType;
           }
           reqAuthLogin.Redirect = this.getRedirectPath();
-          let resAuthLogin = await request('authLogin', reqAuthLogin);
+          let resAuthLogin = await this.request('authLogin', reqAuthLogin);
           let errAuthLogin = {};
           this.login.info = null;
           if (this.response(resAuthLogin, errAuthLogin))
@@ -1726,7 +1645,7 @@ class Common
         let reqAuthLogout = {Application: this.getApplication(), Redirect: this.getRedirectPath()};
         if (this.m_strLoginType != '')
         {
-          logout.LoginType = this.m_strLoginType;
+          reqAuthLogout.LoginType = this.m_strLoginType;
         }
         let resAuthLogout = await this.request('authLogout', reqAuthLogout);
         let errAuthLogout = {};
@@ -1845,28 +1764,34 @@ class Common
   // {{{ removeEventListener()
   removeEventListener(controller, ev)
   {
-    if (this.isDefined(this.m_listeners[controller]) && this.isDefined(this.m_listeners[controller][ev]))
+    if (this.isDefined(this.m_listeners[controller]))
     {
-      document.removeEventListener(ev, this.m_listeners[controller][ev]);
-      delete this.m_listeners[controller][ev];
-    }
-    if (this.m_listeners[controller].length == 0)
-    {
-      delete this.m_listeners[controller];
+      if (this.isDefined(this.m_listeners[controller][ev]))
+      {
+        document.removeEventListener(ev, this.m_listeners[controller][ev]);
+        delete this.m_listeners[controller][ev];
+      }
+      if (Object.keys(this.m_listeners[controller]).length === 0)
+      {
+        delete this.m_listeners[controller];
+      }
     }
   }
   // }}}
   // {{{ removeInterval()
   removeInterval(controller, name)
   {
-    if (this.isDefined(this.m_intervals[controller]) && this.isDefined(this.m_intervals[controller][name]))
+    if (this.isDefined(this.m_intervals[controller]))
     {
-      clearInterval(this.m_intervals[controller][name]);
-      delete this.m_intervals[controller][name];
-    }
-    if (this.m_intervals[controller].length == 0)
-    {
-      delete this.m_intervals[controller];
+      if (this.isDefined(this.m_intervals[controller][name]))
+      {
+        clearInterval(this.m_intervals[controller][name]);
+        delete this.m_intervals[controller][name];
+      }
+      if (Object.keys(this.m_intervals[controller]).length === 0)
+      {
+        delete this.m_intervals[controller];
+      }
     }
   }
   // }}}
@@ -1914,7 +1839,7 @@ class Common
     {
       for (let autoId of Object.keys(this.autoLoads))
       {
-        this.render(autoId, this.autoLoads[audoId]);
+        this.render(autoId, this.autoLoads[autoId]);
       }
       this.render(this.id, this.name, this.component);
     }
@@ -1923,7 +1848,7 @@ class Common
   // {{{ request()
   async request(strFunction, request, callback)
   {
-    let result = null;;
+    let result = null;
     let strScript = null;
 
     if (this.isDefined(this.script))
@@ -2072,13 +1997,16 @@ class Common
   // {{{ scrollsSave()
   scrollsSave()
   {
-    let elements = document.querySelectorAll('*');
+    let root = document.getElementById(this.id) || document;
+    let elements = root.querySelectorAll('[id]');
     let scrolls = [];
+
     for (let i = 0; i < elements.length; i++)
     {
-      if (elements[i].id && elements[i].offsetWidth < elements[i].scrollWidth || elements[i].offsetHeight < elements[i].scrollHeight)
+      let el = elements[i];
+      if (el.offsetWidth < el.scrollWidth || el.offsetHeight < el.scrollHeight)
       {
-        scrolls.push({id: elements[i].id, scrollLeft: elements[i].scrollLeft, scrollTop: elements[i].scrollTop});
+        scrolls.push({id: el.id, scrollLeft: el.scrollLeft, scrollTop: el.scrollTop});
       }
     }
 
@@ -2136,7 +2064,7 @@ class Common
   {
     let d = new Date();
     d.setTime(d.getTime()+(365*24*60*60*1000));
-    let strExpires = 'expires'+d.toUTCString();
+    let strExpires = 'expires='+d.toUTCString();
     document.cookie = strName+'='+strValue+';'+strExpires+';path=/';
   }
   // }}}
@@ -2268,7 +2196,7 @@ class Common
     }
     strMessage += '...';
     this.login.rerouteMessage.v = strMessage;
-    this.login.rerouteTimeout = setTimeout(this.setRerouteTimeoutIter, 1000);
+    this.login.rerouteTimeout = setTimeout(() => this.setRerouteTimeoutIter(), 1000);
   }
   // }}}
   // {{{ setRerouteTimeoutIter()
@@ -2292,7 +2220,7 @@ class Common
     this.login.rerouteMessage.v = strMessage;
     if (this.login.count > 0)
     {
-      this.login.rerouteTimeout = setTimeout(this.setRerouteTimeoutIter, 1000);
+      this.login.rerouteTimeout = setTimeout(() => this.setRerouteTimeoutIter(), 1000);
     }
     else
     {
@@ -2369,104 +2297,50 @@ class Common
   // {{{ tableSort()
   tableSort(strID, nCol, bNumeric, strDir)
   {
-    let table, tableID, rows, switching, i, x, xn, y, yn, shouldSwitch, dir, switchcount = 0;
-    tableID = document.getElementById(strID);
-    table = tableID.getElementsByTagName('tbody')[0];
-    switching = true;
-    dir = ((strDir)?strDir:'asc');
-    while (switching)
+    let tableEl = document.getElementById(strID);
+    if (tableEl)
     {
-      switching = false;
-      rows = table.getElementsByTagName('tr');
-      for (i = 0; i < (rows.length - 1); i++)
+      let tbody = tableEl.getElementsByTagName('tbody')[0];
+      if (tbody)
       {
-        shouldSwitch = false;
-        x = rows[i].getElementsByTagName('TD')[nCol].innerHTML.toLowerCase();
-        y = rows[i+1].getElementsByTagName('TD')[nCol].innerHTML.toLowerCase();
-        if (bNumeric)
+        let rows = Array.from(tbody.getElementsByTagName('tr'));
+        if (rows.length >= 2)
         {
-          x = x.replace('$', '');
-          y = y.replace('$', '');
-          x = x.replace(',', '');
-          y = y.replace(',', '');
-          x = x.replace('%', '');
-          y = y.replace('%', '');
-          if (x.length > 1)
+          let multipliers = {k: 1e3, m: 1e6, b: 1e9, g: 1e9, t: 1e12};
+          let parseCell = (row) =>
           {
-            if (x[x.length-1] == 'k')
+            let cell = row.getElementsByTagName('td')[nCol];
+            let text = ((cell)?cell.textContent.trim().toLowerCase():'');
+            let result = text;
+            if (bNumeric)
             {
-              x = Number(x.substr(0, (x.length - 1)));
-              x *= 1000;
+              text = text.replace(/[$,%]/g, '');
+              result = ((text.length > 1)?((multipliers[text[text.length-1]])?Number(text.slice(0, -1))*multipliers[text[text.length-1]]:Number(text)):Number(text));
             }
-            else if (x[x.length-1] == 'm')
-            {
-              x = Number(x.substr(0, (x.length - 1)));
-              x *= 1000000;
-            }
-            else if (x[x.length-1] == 'b' || x[x.length-1] == 'g')
-            {
-              x = Number(x.substr(0, (x.length - 1)));
-              x *= 1000000000;
-            }
-            else if (x[x.length-1] == 't')
-            {
-              x = Number(x.substr(0, (x.length - 1)));
-              x *= 1000000000000;
-            }
-          }
-          if (y.length > 1)
+            return result;
+          };
+          let compareRows = (dir) => (rowA, rowB) =>
           {
-            if (y[y.length-1] == 'k')
+            let result = 0;
+            let a = parseCell(rowA);
+            let b = parseCell(rowB);
+            if (a !== b)
             {
-              y = Number(y.substr(0, (y.length - 1)));
-              y *= 1000;
+              result = ((dir === 'asc')?((a > b)?1:-1):((a < b)?1:-1));
             }
-            else if (y[y.length-1] == 'm')
-            {
-              y = Number(y.substr(0, (y.length - 1)));
-              y *= 1000000;
-            }
-            else if (y[y.length-1] == 'b' || y[y.length-1] == 'g')
-            {
-              y = Number(y.substr(0, (y.length - 1)));
-              y *= 1000000000;
-            }
-            else if (y[y.length-1] == 't')
-            {
-              y = Number(y.substr(0, (y.length - 1)));
-              y *= 1000000000000;
-            }
+            return result;
+          };
+          let initialDir = (strDir || 'asc');
+          let sorted = [...rows].sort(compareRows(initialDir));
+          let orderChanged = sorted.some((row, idx) => (row !== rows[idx]));
+          if (!orderChanged && !strDir && initialDir === 'asc')
+          {
+            sorted.sort(compareRows('desc'));
           }
-          x = Number(x);
-          y = Number(y);
+          let fragment = document.createDocumentFragment();
+          sorted.forEach((row) => fragment.appendChild(row));
+          tbody.appendChild(fragment);
         }
-        if (dir == 'asc')
-        {
-          if (x > y)
-          {
-            shouldSwitch = true;
-            break;
-          }
-        }
-        else if (dir == 'desc')
-        {
-          if (x < y)
-          {
-            shouldSwitch = true;
-            break;
-          }
-        }
-      }
-      if (shouldSwitch)
-      {
-        rows[i].parentNode.insertBefore(rows[i + 1], rows[i]);
-        switching = true;
-        switchcount ++;
-      }
-      else if (!strDir && switchcount == 0 && dir == 'asc')
-      {
-        dir = 'desc';
-        switching = true;
       }
     }
   }
@@ -2854,7 +2728,7 @@ class Observable
   // {{{ id()
   id(v)
   {
-    this.elementIid = v;
+    this.elementId = v;
   }
   // }}}
   // {{{ notify()

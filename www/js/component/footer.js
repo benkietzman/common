@@ -14,19 +14,17 @@ export default
     {
       c: c
     });
-    s.footer = () =>
+    s.footer = async () =>
     {
       let request = {Interface: ((c.isDefined(c.footer['interface']))?c.footer['interface']:'central'), 'Function': 'footer', Request: c.footer};
-      c.wsRequest(c.m_strAuthProtocol, request).then((response) =>
+      let response = await c.wsRequest(c.m_strAuthProtocol, {Interface: ((c.isDefined(c.footer['interface']))?c.footer['interface']:'central'), 'Function': 'footer', Request: c.footer});
+      let error = {};
+      if (c.wsResponse(response, error))
       {
-        let error = {};
-        if (c.wsResponse(response, error))
-        {
-          c.footer = response.Response;
-        }
-        c.dispatchEvent('commonFooterReady', null);
-        c.render(id, this);
-      });
+        c.footer = response.Response;
+      }
+      c.dispatchEvent('commonFooterReady', null);
+      c.render(id, this);
     };
     c.attachEvent('commonWsReady_radial', (data) =>
     {

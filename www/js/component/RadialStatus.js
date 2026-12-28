@@ -29,27 +29,24 @@ export default
     });
     // ]]]
     // [[[ action()
-    s.action = (strAction, strNode) =>
+    s.action = async (strAction, strNode) =>
     {
       if (s.bDeveloper)
       {
         s.bDisabled = true;
         s.u();
-        let request = {Interface: a.m_strInterface, 'Function': 'action', Request: {Action: strAction, Node: strNode}};
-        c.wsRequest('radial', request).then((response) =>
+        let response = await c.wsRequest('radial', {Interface: a.m_strInterface, 'Function': 'action', Request: {Action: strAction, Node: strNode}});
+        let error = {};
+        s.bDisabled = false;
+        if (c.wsResponse(response, error))
         {
-          let error = {};
-          s.bDisabled = false;
-          if (c.wsResponse(response, error))
-          {
-            s.init();
-          }
-          else
-          {
-            s.message.v = error.message;
-            s.u();
-          }
-        });
+          s.init();
+        }
+        else
+        {
+          s.message.v = error.message;
+          s.u();
+        }
       }
       else
       {
@@ -58,7 +55,7 @@ export default
     };
     // ]]]
     // [[[ init()
-    s.init = () =>
+    s.init = async () =>
     {
       s.bDeveloper = c.isGlobalAdmin();
       if (s.bDeveloper)
@@ -67,74 +64,63 @@ export default
       }
       else if (c.isValid())
       {
-        let request = {Interface: 'central', 'Function': 'application', Request: {name: c.application}};
-        c.wsRequest('radial', request).then((response) =>
+        let resApplication = await c.wsRequest('radial', {Interface: 'central', 'Function': 'application', Request: {name: c.application}});
+        let errApplication = {};
+        if (c.wsResponse(resApplication, errApplication))
         {
-          let error = {};
-          if (c.wsResponse(response, error))
+          let resApplicationDeveloper = await c.wsRequest('radial', {Interface: 'central', 'Function': 'isApplicationDeveloper', Request: {id: response.Response.id}});
+          let errApplicationDeveloper = {};
+          if (c.wsResponse(resApplicationDeveloper, errApplicationDeveloper))
           {
-            let request = {Interface: 'central', 'Function': 'isApplicationDeveloper', Request: {id: response.Response.id}};
-            c.wsRequest('radial', request).then((response) =>
-            {
-              let error = {};
-              if (c.wsResponse(response, error))
-              {
-                s.bDeveloper = true;
-                s.u();
-              }
-            });
-          }
-          else
-          {
-            s.message.v = error.message;
-          }
-        });
-      }
-      s.info.v = 'Retrieving nodes...';
-      let request = {Interface: 'link', 'Function': 'status'};
-      c.wsRequest('radial', request).then((response) =>
-      {
-        let error = {};
-        s.info.v = null;
-        if (c.wsResponse(response, error))
-        {
-          let strNode = response.Response.Node;
-          let nodes = [strNode];
-          for (let i = 0; i < response.Response.Links.length; i++)
-          {
-            nodes.push(response.Response.Links[i]);
-          }
-          nodes.sort();
-          s.nodes = null;
-          s.nodes = {};
-          for (let i = 0; i < nodes.length; i++)
-          {
-            s.nodes[nodes[i]] = {};
-            let request = {Interface: a.m_strInterface, 'Function': 'status', Request: {Node: nodes[i]}};
-            if (nodes[i] != strNode)
-            {
-              request.Node = nodes[i];
-            }
-            c.wsRequest('radial', request).then((response) =>
-            {
-              let error = {};
-              if (c.wsResponse(response, error))
-              {
-                s.nodes[response.Request.Node] = response.Response;
-                s.u();
-              }
-              else
-              {
-                s.message.v = error.message;
-              }
-            });
+            s.bDeveloper = true;
+            s.u();
           }
         }
         else
         {
-          s.message.v = error.message;
+          s.message.v = errApplication.message;
         }
-      });
+      }
+      s.info.v = 'Retrieving nodes...';
+      let resLinkStatus = await c.wsRequest('radial', {Interface: 'link', 'Function': 'status'});
+      let errLinkStatus = {};
+      s.info.v = null;
+      if (c.wsResponse(resLinkStatus, errLinkStatus))
+      {
+        let strNode = resLinkStatus.Response.Node;
+        let nodes = [strNode];
+        for (let i = 0; i < resLinkStatus.Response.Links.length; i++)
+        {
+          nodes.push(resLinkStatus.Response.Links[i]);
+        }
+        nodes.sort();
+        s.nodes = null;
+        s.nodes = {};
+        for (let i = 0; i < nodes.length; i++)
+        {
+          s.nodes[nodes[i]] = {};
+          let reqInterfaceStatus = {Interface: a.m_strInterface, 'Function': 'status', Request: {Node: nodes[i]}};
+          if (nodes[i] != strNode)
+          {
+            reqInterfaceStatusequest.Node = nodes[i];
+          }
+          let resInterfaceStatus = await c.wsRequest('radial', reqInterfaceStatus);
+          let errInterfaceStatus = {};
+          if (c.wsResponse(resInterfaceStatus, errInterfaceStatus))
+          {
+            s.nodes[resInterfaceStatus.Request.Node] = resInterfaceStatus.Response;
+            s.u();
+          }
+          else
+          {
+            s.message.v = errInterfaceStatus.message;
+          }
+        }
+      }
+      else
+      {
+        s.message.v = errLinkStatus.message;
+      }
     };
     // ]]]
     // [[[ main

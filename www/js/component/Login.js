@@ -18,64 +18,55 @@ export default
     });
     // }}}
     // {{{ getLoginPasskeyRegister()
-    s.getLoginPasskeyRegister = () =>
+    s.getLoginPasskeyRegister = async () =>
     {
-      let request = {Interface: 'central', Section: 'central', 'Function': 'loginPasskeyRegister'};
-      c.wsRequest(c.m_strAuthProtocol, request).then((response) =>
+      let response = await c.wsRequest(c.m_strAuthProtocol, {Interface: 'central', Section: 'central', 'Function': 'loginPasskeyRegister'});
+      let error = {};
+      if (c.wsResponse(response, error) && c.isDefined(response.Response))
       {
-        let error = {};
-        if (c.wsResponse(response, error) && c.isDefined(response.Response))
-        {
-          s.loginPasskeyRegister = response.Response;
-          c.update('Login');
-        }
-      });
+        s.loginPasskeyRegister = response.Response;
+        c.update('Login');
+      }
     };
     // }}}
     // {{{ getLoginTypes()
-    s.getLoginTypes = () =>
+    s.getLoginTypes = async () =>
     {
-      let request = {Interface: 'central', Section: 'central', 'Function': 'loginTypes'};
-      c.wsRequest(c.m_strAuthProtocol, request).then((response) =>
+      let response = await c.wsRequest(c.m_strAuthProtocol, {Interface: 'central', Section: 'central', 'Function': 'loginTypes'});
+      let error = {};
+      if (c.wsResponse(response, error) && c.isDefined(response.Response))
       {
-        let error = {};
-        if (c.wsResponse(response, error) && c.isDefined(response.Response))
-        {
-          s.loginTypes = response.Response;
-          c.update('Login');
-        }
-      });
+        s.loginTypes = response.Response;
+        c.update('Login');
+      }
     };
     // }}}
     // {{{ passkey()
-    s.passkey = () =>
+    s.passkey = async () =>
     {
-      let request = {Interface: 'secure', Section: 'secure', 'Function': 'passkeyAssertion'};
-      c.wsRequest(c.m_strAuthProtocol, request).then((response) =>
+      let response = await c.wsRequest(c.m_strAuthProtocol, {Interface: 'secure', Section: 'secure', 'Function': 'passkeyAssertion'});
+      let error = {};
+      if (c.wsResponse(response, error) && c.isDefined(response.Response))
       {
-        let error = {};
-        if (c.wsResponse(response, error) && c.isDefined(response.Response))
+        if (c.isDefined(response.Response.publicKey) && c.isDefined(response.Response.publicKey.challenge))
         {
-          if (c.isDefined(response.Response.publicKey) && c.isDefined(response.Response.publicKey.challenge))
-          {
-            response.Response.publicKey.challenge = c.base64ToBuffer(response.Response.publicKey.challenge);
-          }
-          navigator.credentials.get(response.Response)
-          .then((publicKeyCredential) =>
-          {
-            s.processLogin
-            ({
-              authenticatorData: c.bufferToBase64(publicKeyCredential.response.authenticatorData),
-              clientDataJSON: c.bufferToBase64(publicKeyCredential.response.clientDataJSON),
-              id: publicKeyCredential.id,
-              password: null,
-              rawId: c.bufferToBase64(publicKeyCredential.rawId),
-              signature: c.bufferToBase64(publicKeyCredential.response.signature),
-              type: publicKeyCredential.type
-            });
-          });
+          response.Response.publicKey.challenge = c.base64ToBuffer(response.Response.publicKey.challenge);
         }
-      });
+        navigator.credentials.get(response.Response)
+        .then((publicKeyCredential) =>
+        {
+          s.processLogin
+          ({
+            authenticatorData: c.bufferToBase64(publicKeyCredential.response.authenticatorData),
+            clientDataJSON: c.bufferToBase64(publicKeyCredential.response.clientDataJSON),
+            id: publicKeyCredential.id,
+            password: null,
+            rawId: c.bufferToBase64(publicKeyCredential.rawId),
+            signature: c.bufferToBase64(publicKeyCredential.response.signature),
+            type: publicKeyCredential.type
+          });
+        });
+      }
     };
     // }}}
     // {{{ processLogin()

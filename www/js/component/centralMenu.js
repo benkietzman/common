@@ -27,29 +27,26 @@ export default
     });
     // }}}
     // {{{ main
-    s.applications = () =>
+    s.applications = async () =>
     {
-      let request = {Interface: 'central', 'Function': 'applications', Request: {menu: 1, retired: 0}};
-      c.wsRequest(c.m_strAuthProtocol, request).then((response) =>
+      let response = await c.wsRequest(c.m_strAuthProtocol, {Interface: 'central', 'Function': 'applications', Request: {menu: 1, retired: 0}});
+      let error = {};
+      if (c.wsResponse(response, error))
       {
-        let error = {};
-        if (c.wsResponse(response, error))
+        s.applications = [];
+        for (let i = 0; i < response.Response.length; i++)
         {
-          s.applications = [];
-          for (let i = 0; i < response.Response.length; i++)
+          if ((response.Response[i].menu_id == 1 && c.isValid()) || response.Response[i].menu_id == 2)
           {
-            if ((response.Response[i].menu_id == 1 && c.isValid()) || response.Response[i].menu_id == 2)
+            s.applications.push(response.Response[i]);
+            if (response.Response[i].name == c.application)
             {
-              s.applications.push(response.Response[i]);
-              if (response.Response[i].name == c.application)
-              {
-                s.application.v = response.Response[i];
-              }
+              s.application.v = response.Response[i];
             }
           }
-          c.render(id, this);
         }
-      });
+        c.render(id, this);
+      }
     };
     c.attachEvent('commonWsReady_radial', (data) =>
     {

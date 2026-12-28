@@ -26,7 +26,7 @@ export default
     });
     // ]]]
     // [[[ chat()
-    s.chat = () =>
+    s.chat = async () =>
     {
       if (c.isValid() && s.user.v)
       {
@@ -41,9 +41,8 @@ export default
           s.histories[s.user.v].shift();
         }
         s.history = s.histories[s.user.v];
-        let request = {Interface: 'live', 'Function': 'message', Request: {User: s.user.v, Message: message}};
         s.message.v = null;
-        c.wsRequest(c.m_strAuthProtocol, request).then((response) => {});
+        let response = await c.wsRequest(c.m_strAuthProtocol, {Interface: 'live', 'Function': 'message', Request: {User: s.user.v, Message: message}});
         s.u();
         document.getElementById('common_radial_history').scrollTop = document.getElementById('common_radial_history').scrollHeight;
         document.getElementById('common_radial_message').focus();
@@ -201,7 +200,7 @@ export default
     };
     // ]]]
     // [[[ init()
-    s.init = () =>
+    s.init = async () =>
     {
       c.attachEvent('commonWsMessage_'+c.application, (data) =>
       {
@@ -351,29 +350,26 @@ export default
       });
       s.users = null;
       s.users = {'radial_bot': {connected: true, FirstName: 'Radial', icon: '&#x0001F916;', sessions: [], unread: 0}};
-      let request = {Interface: 'live', 'Function': 'list', Request: {Scope: 'all'}};
-      c.wsRequest(c.m_strAuthProtocol, request).then((response) =>
+      let response = await c.wsRequest(c.m_strAuthProtocol, {Interface: 'live', 'Function': 'list', Request: {Scope: 'all'}});
+      let error = {};
+      if (c.wsResponse(response, error) && c.isDefined(response.Response))
       {
-        let error = {};
-        if (c.wsResponse(response, error) && c.isDefined(response.Response))
+        for (let [strSession, data] of Object.entries(response.Response))
         {
-          for (let [strSession, data] of Object.entries(response.Response))
+          if (c.isDefined(data.User) && c.getUserID() != data.User)
           {
-            if (c.isDefined(data.User) && c.getUserID() != data.User)
+            if (!s.users[data.User])
             {
-              if (!s.users[data.User])
-              {
-                s.users[data.User] = {connected: true, FirstName: data.FirstName, LastName: data.LastName, icon: '&#x0001F4A1;', sessions: [], unread: 0};
-              }
-              s.users[data.User].sessions.push(data.wsRequestID);
+              s.users[data.User] = {connected: true, FirstName: data.FirstName, LastName: data.LastName, icon: '&#x0001F4A1;', sessions: [], unread: 0};
             }
+            s.users[data.User].sessions.push(data.wsRequestID);
           }
-          s.sort();
-          s.u();
         }
-        s.user.v = 'radial_bot';
-        s.hist();
-      });
+        s.sort();
+        s.u();
+      }
+      s.user.v = 'radial_bot';
+      s.hist();
     };
     // ]]]
     // [[[ isNumeric()

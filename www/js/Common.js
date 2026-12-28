@@ -238,16 +238,16 @@ class Common
       {
         switch (operator)
         {
-          case '=='  : return (v1 == v2)  ? options.fn(this) : options.inverse(this);
-          case '===' : return (v1 === v2) ? options.fn(this) : options.inverse(this);
-          case '!='  : return (v1 != v2)  ? options.fn(this) : options.inverse(this);
-          case '!==' : return (v1 !== v2) ? options.fn(this) : options.inverse(this);
-          case '<'   : return (v1 < v2)   ? options.fn(this) : options.inverse(this);
-          case '<='  : return (v1 <= v2)  ? options.fn(this) : options.inverse(this);
-          case '>'   : return (v1 > v2)   ? options.fn(this) : options.inverse(this);
-          case '>='  : return (v1 >= v2)  ? options.fn(this) : options.inverse(this);
-          case '&&'  : return (v1 && v2)  ? options.fn(this) : options.inverse(this);
-          case '||'  : return (v1 || v2)  ? options.fn(this) : options.inverse(this);
+          case '=='  : return ((v1 == v2)?options.fn(this):options.inverse(this));
+          case '===' : return ((v1 === v2)?options.fn(this):options.inverse(this));
+          case '!='  : return ((v1 != v2)?options.fn(this):options.inverse(this));
+          case '!==' : return ((v1 !== v2)?options.fn(this):options.inverse(this));
+          case '<'   : return ((v1 < v2)?options.fn(this):options.inverse(this));
+          case '<='  : return ((v1 <= v2)?options.fn(this):options.inverse(this));
+          case '>'   : return ((v1 > v2)?options.fn(this):options.inverse(this));
+          case '>='  : return ((v1 >= v2)?options.fn(this):options.inverse(this));
+          case '&&'  : return ((v1 && v2)?options.fn(this):options.inverse(this));
+          case '||'  : return ((v1 || v2)?options.fn(this):options.inverse(this));
           default    : return options.inverse(this);
         }
       });
@@ -505,7 +505,7 @@ class Common
               let errConnect = {};
               if (this.wsResponse(resConnect, errConnect))
               {
-                this.m_wsRequestID = response.wsRequestID;
+                this.m_wsRequestID = resConnect.wsRequestID;
                 this.m_bConnecting = false;
                 this.dispatchEvent('commonWsConnected', null);
               }
@@ -557,508 +557,250 @@ class Common
         name = id;
       }
       let s = this.getStore(name);
-      if (this.isObject(s))
+      let container = document.getElementById(id);
+      if (this.isObject(s) && container)
       {
-        document.querySelectorAll('#' + id + ' [c-model]').forEach(e =>
+        let allModelEls = Array.from(container.querySelectorAll('[c-model]'));
+        allModelEls.forEach((e, index) =>
         {
-          // {{{ init
+          let modelPath = e.getAttribute('c-model');
           let o = null;
           if (typeof _ !== 'undefined')
           {
-            o = _.get(s, e.getAttribute('c-model'));
+            o = _.get(s, modelPath);
             if (!this.isDefined(o))
             {
-              o = new Observable;
-              _.set(s, e.getAttribute('c-model'), o);
-              if (e.getAttribute('id'))
-              {
-                o.id(e.getAttribute('id'));
-              }
+              o = new Observable();
+              _.set(s, modelPath, o);
             }
-            if (!this.isObservable(o) && !this.isComputed(o))
+            else if (!this.isObservable(o) && !this.isComputed(o))
             {
               o = new Observable(o);
-              _.set(s, e.getAttribute('c-model'), o);
-              if (e.getAttribute('id'))
-              {
-                o.id(e.getAttribute('id'));
-              }
+              _.set(s, modelPath, o);
             }
           }
           else
           {
-            if (!this.isDefined(s[e.getAttribute('c-model')]))
+            if (!this.isDefined(s[modelPath]))
             {
-              s[e.getAttribute('c-model')] = new Observable;
-              if (e.getAttribute('id'))
-              {
-                s[e.getAttribute('c-model')].id(e.getAttribute('id'));
-              }
+              s[modelPath] = new Observable();
             }
-            o = s[e.getAttribute('c-model')];
+            o = s[modelPath];
             if (!this.isObservable(o) && !this.isComputed(o))
             {
               o = new Observable(o);
-              s[e.getAttribute('c-model')] = o;
-              if (e.getAttribute('id'))
-              {
-                s[e.getAttribute('c-model')].id(e.getAttribute('id'));
-              }
+              s[modelPath] = o;
             }
           }
-          // }}}
-          // {{{ value
-          if (this.isDefined(e.value))
+          if (e.getAttribute('id'))
           {
-            if (this.isDefined(e.type) && (e.type == 'checkbox' || e.type == 'radio' || e.type == 'select-multiple'))
+            o.id(e.getAttribute('id'));
+          }
+          let syncDomFromObservable = () =>
+          {
+            let formatted = ((e.hasAttribute('c-json'))?JSON.stringify(o.v):o.v);
+            if (this.isDefined(e.value))
             {
-              if (e.type == 'checkbox')
+              if (e.type === 'checkbox')
               {
                 let v = o.v;
-                document.querySelectorAll('#' + id + ' [c-model]').forEach(sube =>
+                allModelEls.forEach((sube) =>
                 {
-                  if (e.getAttribute('c-model') == sube.getAttribute('c-model'))
+                  if (sube.getAttribute('c-model') === modelPath)
                   {
-                    let s = false;
+                    let checked = false;
                     if (this.isArray(v))
                     {
-                      for (let i = 0; !s && i < v.length; i++)
-                      {
-                        let sv = ((e.hasAttribute('c-json'))?JSON.stringify(v[i]):v[i]);
-                        if (sube.value == sv)
-                        {
-                          s = true;
-                        }
-                      }
+                      checked = v.some((item) => ((e.hasAttribute('c-json'))?JSON.stringify(item):item) == sube.value);
                     }
                     else
                     {
-                      let sv = ((e.hasAttribute('c-json'))?JSON.stringify(v):v);
-                      if (sube.value == sv)
-                      {
-                        s = true;
-                      }
+                      checked = (formatted == sube.value);
                     }
-                    if (sube.checked != s)
+                    if (sube.checked !== checked)
                     {
-                      sube.checked = s;
+                      sube.checked = checked;
                     }
                   }
                 });
               }
-              else if (e.type == 'radio')
+              else if (e.type === 'radio')
               {
-                let sv = ((e.hasAttribute('c-json'))?JSON.stringify(o.v):o.v);
-                document.querySelectorAll('#' + id + ' [c-model]').forEach(sube =>
+                allModelEls.forEach((sube) =>
                 {
-                  if (e.getAttribute('c-model') == sube.getAttribute('c-model'))
+                  if (sube.getAttribute('c-model') === modelPath)
                   {
-                    let s = ((sube.value == sv)?true:false);
-                    if (sube.checked != s)
+                    let checked = (sube.value == formatted);
+                    if (sube.checked !== checked)
                     {
-                      sube.checked = s;
+                      sube.checked = checked;
                     }
                   }
                 });
               }
-              else if (e.type == 'select-multiple')
+              else if (e.type === 'select-multiple')
               {
-                let v = o.v;
-                if (!this.isArray(v))
-                {
-                  v = [o.v];
-                }
+                let v = ((this.isArray(o.v))?o.v:[o.v]);
                 for (let i = 0; i < e.options.length; i++)
                 {
-                  let s = false;
-                  for (let j = 0; !s && j < v.length; j++)
+                  let selected = v.some((item) => ((e.hasAttribute('c-json'))?JSON.stringify(item):item) == e.options[i].value);
+                  if (e.options[i].selected !== selected)
                   {
-                    let sv = ((e.hasAttribute('c-json'))?JSON.stringify(v[j]):v[j]);
-                    if (e.options[i].value == sv)
-                    {
-                      s = true;
-                    }
-                  }
-                  if (e.options[i].selected != s)
-                  {
-                    e.options[i].selected = s;
+                    e.options[i].selected = selected;
                   }
                 }
+              }
+              else if (e.value !== formatted)
+              {
+                e.value = formatted;
+              }
+            }
+            else if (e.hasAttribute('c-html'))
+            {
+              e.innerHTML = formatted;
+            }
+            else
+            {
+              e.textContent = formatted;
+            }
+          };
+          syncDomFromObservable();
+          let subKey = 'bind_' + id + '_' + (e.id || index);
+          o.subscribe(subKey, syncDomFromObservable);
+          let updateObservableFromDom = () =>
+          {
+            let changed = false;
+            if (e.type === 'checkbox')
+            {
+              let checkedVals = [];
+              allModelEls.forEach((sube) =>
+              {
+                if (sube.getAttribute('c-model') === modelPath && sube.checked)
+                {
+                  checkedVals.push(sube.hasAttribute('c-json')?JSON.parse(sube.value):sube.value);
+                }
+              });
+              let v = ((checkedVals.length === 0)?false:((checkedVals.length === 1)?checkedVals[0]:checkedVals));
+              changed = (JSON.stringify(o.v) !== JSON.stringify(v));
+              if (changed)
+              {
+                o.v = v;
+              }
+            }
+            else if (e.type === 'radio')
+            {
+              let v = '';
+              allModelEls.forEach((sube) =>
+              {
+                if (sube.getAttribute('c-model') === modelPath && sube.checked)
+                {
+                  v = ((sube.hasAttribute('c-json'))?JSON.parse(sube.value):sube.value);
+                }
+              });
+              changed = (JSON.stringify(o.v) !== JSON.stringify(v));
+              if (changed)
+              {
+                o.v = v;
+              }
+            }
+            else if (e.type === 'select-multiple')
+            {
+              let v = [];
+              for (let i = 0; i < e.options.length; i++)
+              {
+                if (e.options[i].selected)
+                {
+                  v.push(e.hasAttribute('c-json')?JSON.parse(e.options[i].value):e.options[i].value);
+                }
+              }
+              changed = (JSON.stringify(o.v) !== JSON.stringify(v));
+              if (changed)
+              {
+                o.v = v;
               }
             }
             else
             {
-              e.value = ((e.hasAttribute('c-json'))?JSON.stringify(o.v):o.v);
+              let v = ((e.hasAttribute('c-json'))?JSON.parse(e.value):e.value);
+              changed = (o.v != v);
+              if (changed)
+              {
+                o.v = v;
+              }
             }
-            o.subscribe('bind', () =>
-            {
-              if (this.isDefined(e.type) && (e.type == 'checkbox' || e.type == 'radio' || e.type == 'select-multiple'))
-              {
-                if (e.type == 'checkbox')
-                {
-                  let v = o.v;
-                  document.querySelectorAll('#' + id + ' [c-model]').forEach(sube =>
-                  {
-                    if (e.getAttribute('c-model') == sube.getAttribute('c-model'))
-                    {
-                      let s = false;
-                      if (this.isArray(v))
-                      {
-                        for (let i = 0; !s && i < v.length; i++)
-                        {
-                          let sv = ((e.hasAttribute('c-json'))?JSON.stringify(v[i]):v[i]);
-                          if (sube.value == sv)
-                          {
-                            s = true;
-                          }
-                        }
-                      }
-                      else
-                      {
-                        let sv = ((e.hasAttribute('c-json'))?JSON.stringify(v):v);
-                        if (sube.value == sv)
-                        {
-                          s = true;
-                        }
-                      }
-                      if (sube.checked != s)
-                      {
-                        sube.checked = s;
-                      }
-                    }
-                  });
-                }
-                else if (e.type == 'radio')
-                {
-                  let sv = ((e.hasAttribute('c-json'))?JSON.stringify(o.v):o.v);
-                  document.querySelectorAll('#' + id + ' [c-model]').forEach(sube =>
-                  {
-                    if (e.getAttribute('c-model') == sube.getAttribute('c-model'))
-                    {
-                      let s = ((sube.value == sv)?true:false);
-                      if (sube.checked != s)
-                      {
-                        sube.checked = s;
-                      }
-                    }
-                  });
-                }
-                else if (e.type == 'select-multiple')
-                {
-                  let v = o.v;
-                  if (!this.isArray(v))
-                  {
-                    v = [o.v];
-                  }
-                  for (let i = 0; i < e.options.length; i++)
-                  {
-                    let s = false;
-                    for (let j = 0; !s && j < v.length; j++)
-                    {
-                      let sv = ((e.hasAttribute('c-json'))?JSON.stringify(v[j]):v[j]);
-                      if (e.options[i].value == sv)
-                      {
-                        s = true;
-                      }
-                    }
-                    if (e.options[i].selected != s)
-                    {
-                      e.options[i].selected = s;
-                    }
-                  }
-                }
-              }
-              else
-              {
-                e.value = ((e.hasAttribute('c-json'))?JSON.stringify(o.v):o.v);
-              }
-            });
-          }
-          else if (this.isDefined(e.innerHTML))
+            return changed;
+          };
+          e.onchange = (ev) =>
           {
-            e.innerHTML = ((e.hasAttribute('c-json'))?JSON.stringify(o.v):o.v);
-            o.subscribe('bind', () => {e.innerHTML = ((e.hasAttribute('c-json'))?JSON.stringify(o.v):o.v);});
-          }
-          // }}}
-          // {{{ change
-          if (e.hasAttribute('c-change'))
-          {
-            e.onchange = () =>
+            let changed = updateObservableFromDom();
+            if (this.isDefined(o.onchange))
             {
-              let c = false;
-              if (this.isDefined(e.type) && (e.type == 'checkbox' || e.type == 'radio' || e.type == 'select-multiple'))
-              {
-                if (e.type == 'checkbox')
-                {
-                  let v = [];
-                  document.querySelectorAll('#' + id + ' [c-model]').forEach(sube =>
-                  {
-                    if (e.getAttribute('c-model') == sube.getAttribute('c-model') && sube.checked)
-                    {
-                      v.push(((sube.hasAttribute('c-json'))?JSON.parse(sube.value):sube.value));
-                    }
-                  });
-                  if (v.length == 0)
-                  {
-                    v = false;
-                  }
-                  else if (v.length == 1)
-                  {
-                    v = v[0];
-                  }
-                  c = ((JSON.stringify(o.v) != JSON.stringify(v))?true:false);
-                  if (c)
-                  {
-                    o.v = v;
-                  }
-                }
-                else if (e.type == 'radio')
-                {
-                  let v = '';
-                  document.querySelectorAll('#' + id + ' [c-model]').forEach(sube =>
-                  {
-                    if (e.getAttribute('c-model') == sube.getAttribute('c-model') && sube.checked)
-                    {
-                      v = ((sube.hasAttribute('c-json'))?JSON.parse(sube.value):sube.value);
-                    }
-                  });
-                  c = ((JSON.stringify(o.v) != JSON.stringify(v))?true:false);
-                  if (c)
-                  {
-                    o.v = v;
-                  }
-                }
-                else if (e.type == 'select-multiple')
-                {
-                  let v = [];
-                  for (let i = 0; i < e.options.length; i++)
-                  {
-                    if (e.options[i].selected)
-                    {
-                      v.push(((e.hasAttribute('c-json'))?JSON.parse(e.options[i].value):e.options[i].value));
-                    }
-                  }
-                  c = ((JSON.stringify(o.v) != JSON.stringify(v))?true:false);
-                  if (c)
-                  {
-                    o.v = v;
-                  }
-                }
-              }
-              else
-              {
-                let v = ((e.hasAttribute('c-json'))?JSON.parse(e.value):e.value);
-                c = ((o.v != v)?true:false);
-                if (c)
-                {
-                  o.v = v;
-                }
-              }
-              if (this.isDefined(o.onchange))
-              {
-                o.onchange();
-              }
-              eval('s.' + e.getAttribute('c-change'));
-              if (c && e.hasAttribute('c-render'))
-              {
-                this.render(this.id, this.name, this.component);
-                if (this.isDefined(o.id))
-                {
-                  o.e().focus();
-                }
-              }
-            };
-          }
-          else
-          {
-            e.onchange = () =>
+              o.onchange();
+            }
+            if (e.hasAttribute('c-change'))
             {
-              let v = ((e.hasAttribute('c-json'))?JSON.parse(e.value):e.value);
-              let c = ((o.v != v)?true:false);
-              if (this.isDefined(e.type) && (e.type == 'checkbox' || e.type == 'radio' || e.type == 'select-multiple'))
-              {
-                if (e.type == 'checkbox')
-                {
-                  let v = [];
-                  document.querySelectorAll('#' + id + ' [c-model]').forEach(sube =>
-                  {
-                    if (e.getAttribute('c-model') == sube.getAttribute('c-model') && sube.checked)
-                    {
-                      v.push(((sube.hasAttribute('c-json'))?JSON.parse(sube.value):sube.value));
-                    }
-                  });
-                  if (v.length == 0)
-                  {
-                    v = false;
-                  }
-                  else if (v.length == 1)
-                  {
-                    v = v[0];
-                  }
-                  c = ((JSON.stringify(o.v) != JSON.stringify(v))?true:false);
-                  if (c)
-                  {
-                    o.v = v;
-                  }
-                }
-                else if (e.type == 'radio')
-                {
-                  let v = '';
-                  document.querySelectorAll('#' + id + ' [c-model]').forEach(sube =>
-                  {
-                    if (e.getAttribute('c-model') == sube.getAttribute('c-model') && sube.checked)
-                    {
-                      v = ((sube.hasAttribute('c-json'))?JSON.parse(sube.value):sube.value);
-                    }
-                  });
-                  c = ((JSON.stringify(o.v) != JSON.stringify(v))?true:false);
-                  if (c)
-                  {
-                    o.v = v;
-                  }
-                }
-                else if (e.type == 'select-multiple')
-                {
-                  let v = [];
-                  for (let i = 0; i < e.options.length; i++)
-                  {
-                    if (e.options[i].selected)
-                    {
-                      v.push(((e.hasAttribute('c-json'))?JSON.parse(e.options[i].value):e.options[i].value));
-                    }
-                  }
-                  c = ((JSON.stringify(o.v) != JSON.stringify(v))?true:false);
-                  if (c)
-                  {
-                    o.v = v;
-                  }
-                }
-              }
-              else
-              {
-                let v = ((e.hasAttribute('c-json'))?JSON.parse(e.value):e.value);
-                c = ((o.v != v)?true:false);
-                if (c)
-                {
-                  o.v = v;
-                }
-              }
-              if (this.isDefined(o.onchange))
-              {
-                o.onchange();
-              }
-              if (c && e.hasAttribute('c-render'))
-              {
-                this.render(this.id, this.name, this.component);
-                if (this.isDefined(o.id))
-                {
-                  o.e().focus();
-                }
-              }
-            };
-          }
-          // }}}
-          // {{{ click
-          if (e.hasAttribute('c-click'))
-          {
-            e.onclick = () =>
+              this.invokeStoreHandler(s, e.getAttribute('c-change'), ev);
+            }
+            if (changed && e.hasAttribute('c-render'))
             {
-              if (this.isDefined(o.onclick))
+              this.render(this.id, this.name, this.component);
+              if (this.isDefined(o.id) && o.e())
               {
-                o.onclick();
+                o.e().focus();
               }
-              eval('s.' + e.getAttribute('c-click'));
-            };
-          }
-          else
+            }
+          };
+          e.onclick = (ev) =>
           {
-            e.onclick = () =>
+            if (this.isDefined(o.onclick))
             {
-              if (this.isDefined(o.onclick))
-              {
-                o.onclick();
-              }
-            };
-          }
-          // }}}
-          // {{{ keydown
-          if (e.hasAttribute('c-keydown'))
+              o.onclick();
+            }
+            if (e.hasAttribute('c-click'))
+            {
+              this.invokeStoreHandler(s, e.getAttribute('c-click'), ev);
+            }
+          };
+          e.onkeydown = (ev) =>
           {
-            e.onkeydown = () =>
+            if (this.isDefined(o.onkeydown))
             {
-              if (this.isDefined(o.onkeydown))
-              {
-                o.onkeydown();
-              }
-              eval('s.' + e.getAttribute('c-keydown'));
-            };
-          }
-          else
+              o.onkeydown();
+            }
+            if (e.hasAttribute('c-keydown'))
+            {
+              this.invokeStoreHandler(s, e.getAttribute('c-keydown'), ev);
+            }
+          };
+          e.onkeyup = (ev) =>
           {
-            e.onkeydown = () =>
+            let v = ((e.hasAttribute('c-json'))?JSON.parse(e.value):e.value);
+            let changed = (o.v != v);
+            if (changed && (e.type === 'password' || e.type === 'text' || e.type === 'textarea'))
             {
-              if (this.isDefined(o.onkeydown))
-              {
-                o.onkeydown();
-              }
-            };
-          }
-          // }}}
-          // {{{ keyup
-          if (e.hasAttribute('c-keyup'))
-          {
-            e.onkeyup = () =>
+              o.v = v;
+            }
+            if (this.isDefined(o.onkeyup))
             {
-              let v = ((e.hasAttribute('c-json'))?JSON.parse(e.value):e.value);
-              let c = ((o.v != v)?true:false);
-              if (c && this.isDefined(e.type) && (e.type == 'password' || e.type == 'text' || e.type == 'textarea'))
-              {
-                o.v = v;
-              }
-              if (this.isDefined(o.onkeyup))
-              {
-                o.onkeyup();
-              }
-              eval('s.' + e.getAttribute('c-keyup'));
-              if (c && e.hasAttribute('c-render'))
-              {
-                this.render(this.id, this.name, this.component);
-                if (this.isDefined(o.id))
-                {
-                  o.e().focus();
-                }
-              }
-            };
-          }
-          else
-          {
-            e.onkeyup = () =>
+              o.onkeyup();
+            }
+            if (e.hasAttribute('c-keyup'))
             {
-              let v = ((e.hasAttribute('c-json'))?JSON.parse(e.value):e.value);
-              let c = ((o.v != v)?true:false);
-              if (c && this.isDefined(e.type) && (e.type == 'password' || e.type == 'text' || e.type == 'textarea'))
+              this.invokeStoreHandler(s, e.getAttribute('c-keyup'), ev);
+            }
+            if (changed && e.hasAttribute('c-render'))
+            {
+              this.render(this.id, this.name, this.component);
+              if (this.isDefined(o.id) && o.e())
               {
-                o.v = v;
+                o.e().focus();
               }
-              if (this.isDefined(o.onkeyup))
-              {
-                o.onkeyup();
-              }
-              if (c && e.hasAttribute('c-render'))
-              {
-                this.render(this.id, this.name, this.component);
-                if (this.isDefined(o.id))
-                {
-                  o.e().focus();
-                }
-              }
-            };
-          }
-          // }}}
+            }
+          };
         });
       }
     }
-    else
+    else if (this.isDefined(this.id) && !this.isNull(this.id))
     {
       this.bind(this.id, this.name);
     }
@@ -1185,31 +927,14 @@ class Common
   }
   // }}}
   // {{{ flowRequest()
-  flowRequest(strName, strPlan, strFlow, request)
+  flowRequest(strName, strPlan, strFlow, request, nTimeout = 30000)
   {
-    let deferred = {};
-    let promise = new Promise(function (resolve, reject)
+    let req = {Interface: 'maestro', 'Function': 'flowExec', Request: {Plan: strPlan, Flow: strFlow}};
+    if (this.isDefined(request) && !this.isNull(request))
     {
-      deferred.resolve = resolve;
-      deferred.reject = reject;
-    });
-    deferred.promise = promise;
-    if (this.isDefined(this.m_ws[strName]))
-    {
-      let unHandle = this.wsUnique(strName);
-      let req = {Interface: 'maestro', 'Function': 'flowExec', Request: {Plan: strPlan, Flow: strFlow}};
-      if (this.isDefined(request) && !this.isNull(request))
-      {
-        req.Request.Request = request;
-      }
-      this.wsSend(strName, unHandle, req);
-      this.attachEvent(unHandle, (data) =>
-      {
-        deferred.resolve(data.detail);
-      });
+      req.Request.Request = request;
     }
-
-    return deferred.promise;
+    return this.wsRequest(strName, req, timeoutMs);
   }
   // }}}
   // {{{ flowResponse()
@@ -1482,6 +1207,61 @@ class Common
   {
     return this.m_auth.last_name;
   };
+  // }}}
+  // {{{ invokeStoreHandler()
+  invokeStoreHandler(store, expr, event)
+  {
+    if (!expr || !this.isObject(store))
+    {
+      return;
+    }
+    let match = expr.trim().match(/^([a-zA-Z0-9_$.]+)(?:\((.*)\))?$/);
+    if (!match)
+    {
+      return;
+    }
+    let path = match[1].split('.');
+    let context = store;
+    let fn = store;
+    for (let i = 0; i < path.length; i++)
+    {
+      context = fn;
+      fn = ((fn)?fn[path[i]]:undefined);
+    }
+    if (typeof fn === 'function')
+    {
+      let args = [];
+      if (this.isDefined(match[2]) && match[2].trim() !== '')
+      {
+        args = match[2].split(',').map((arg) =>
+        {
+          let trimmed = arg.trim();
+          if (trimmed === 'event')
+          {
+            return event;
+          }
+          if (trimmed === 'true')
+          {
+            return true;
+          }
+          if (trimmed === 'false')
+          {
+            return false;
+          }
+          if (trimmed === 'null')
+          {
+            return null;
+          }
+          if (!isNaN(Number(trimmed)))
+          {
+            return Number(trimmed);
+          }
+          return trimmed.replace(/^['"]|['"]$/g, '');
+        });
+      }
+      fn.apply(context, args);
+    }
+  }
   // }}}
   // {{{ isArray()
   isArray(variable)
@@ -2104,36 +1884,37 @@ class Common
         component = name;
         name = id;
       }
-      let s = this.getStore(name);
-      document.getElementById(id).innerHTML = Handlebars.compile(component.template)(s);
-      document.querySelectorAll('#' + id + ' [autofocus]').forEach(e =>
+      let container = document.getElementById(id);
+      if (container)
       {
-        e.focus();
-      });
-      document.querySelectorAll('#' + id + ' [c-change]').forEach(e =>
-      {
-        e.onchange = () => eval('s.' + e.getAttribute('c-change'));
-      });
-      document.querySelectorAll('#' + id + ' [c-click]').forEach(e =>
-      {
-        e.onclick = () => eval('s.' + e.getAttribute('c-click'));
-      });
-      document.querySelectorAll('#' + id + ' [c-keydown]').forEach(e =>
-      {
-        e.onkeydown = () => eval('s.' + e.getAttribute('c-keydown'));
-      });
-      document.querySelectorAll('#' + id + ' [c-keyup]').forEach(e =>
-      {
-        e.onkeyup = () => eval('s.' + e.getAttribute('c-keyup'));
-      });
-      this.bind(id, name);
-      this.dispatchEvent('render', {id: id, name: name});
+        let s = this.getStore(name);
+        container.innerHTML = Handlebars.compile(component.template)(s);
+        container.querySelectorAll('[autofocus]').forEach((e) => e.focus());
+        container.querySelectorAll('[c-change]:not([c-model])').forEach((e) =>
+        {
+          e.onchange = (ev) => this.invokeStoreHandler(s, e.getAttribute('c-change'), ev);
+        });
+        container.querySelectorAll('[c-click]:not([c-model])').forEach((e) =>
+        {
+          e.onclick = (ev) => this.invokeStoreHandler(s, e.getAttribute('c-click'), ev);
+        });
+        container.querySelectorAll('[c-keydown]:not([c-model])').forEach((e) =>
+        {
+          e.onkeydown = (ev) => this.invokeStoreHandler(s, e.getAttribute('c-keydown'), ev);
+        });
+        container.querySelectorAll('[c-keyup]:not([c-model])').forEach((e) =>
+        {
+          e.onkeyup = (ev) => this.invokeStoreHandler(s, e.getAttribute('c-keyup'), ev);
+        });
+        this.bind(id, name);
+        this.dispatchEvent('render', {id: id, name: name});
+      }
     }
     else
     {
-      for (let id of Object.keys(this.autoLoads))
+      for (let autoId of Object.keys(this.autoLoads))
       {
-        this.render(id, this.autoLoads[id]);
+        this.render(autoId, this.autoLoads[audoId]);
       }
       this.render(this.id, this.name, this.component);
     }
@@ -2353,7 +2134,7 @@ class Common
   // {{{ setCookie()
   setCookie(strName, strValue)
   {
-    const d = new Date();
+    let d = new Date();
     d.setTime(d.getTime()+(365*24*60*60*1000));
     let strExpires = 'expires'+d.toUTCString();
     document.cookie = strName+'='+strValue+';'+strExpires+';path=/';
@@ -2926,26 +2707,37 @@ class Common
   }
   // }}}
   // {{{ wsRequest()
-  wsRequest(strName, request)
+  wsRequest(strName, request, nTimeout = 30000)
   {
-    let deferred = {};
-    let promise = new Promise(function (resolve, reject)
+    return new Promise((resolve, reject) =>
     {
-      deferred.resolve = resolve;
-      deferred.reject = reject;
-    });
-    deferred.promise = promise;
-    if (this.isDefined(this.m_ws[strName]))
-    {
-      let unHandle = this.wsUnique(strName);
-      this.wsSend(strName, unHandle, request);
-      this.attachEvent(unHandle, (data) =>
+      if (!this.isDefined(this.m_ws[strName]))
       {
-        deferred.resolve(data.detail);
-      });
-    }
-
-    return deferred.promise;
+        reject(new Error('WebSocket "'+strName+'" is not defined.'));
+        return;
+      }
+      let unHandle = String(this.wsUnique(strName));
+      let timer = null;
+      let onResponse = (data) =>
+      {
+        if (timer)
+        {
+          clearTimeout(timer);
+        }
+        this.detachEvent(unHandle, onResponse);
+        resolve(data.detail);
+      };
+      if (nTimeout > 0)
+      {
+        timer = setTimeout(() =>
+        {
+          this.detachEvent(unHandle, onResponse);
+          reject(new Error('WebSocket request timed out after '+nTimeout+'ms.'));
+        }, nTimeout);
+      }
+      this.attachEvent(unHandle, onResponse);
+      this.wsSend(strName, unHandle, request);
+    });
   }
   // }}}
   // {{{ wsResponse()
@@ -3052,9 +2844,9 @@ class Observable
   e()
   {
     let r = null;
-    if (typeof this.id !== 'undefined')
+    if (typeof this.elementId !== 'undefined')
     {
-      r = document.getElementById(this.id);
+      r = document.getElementById(this.elementId);
     }
     return r;
   }
@@ -3062,7 +2854,7 @@ class Observable
   // {{{ id()
   id(v)
   {
-    this.id = v;
+    this.elementIid = v;
   }
   // }}}
   // {{{ notify()
@@ -3121,7 +2913,7 @@ class Computed extends Observable
   constructor(val, deps)
   {
     super(val());
-    const listener = () =>
+    let listener = () =>
     {
       this.val = val();
       this.notify();
@@ -3133,9 +2925,9 @@ class Computed extends Observable
   e()
   {
     let r = null;
-    if (typeof this.id !== 'undefined')
+    if (typeof this.elementId !== 'undefined')
     {
-      r = document.getElementById(this.id);
+      r = document.getElementById(this.elementId);
     }
     return r;
   }
@@ -3143,7 +2935,7 @@ class Computed extends Observable
   // {{{ id()
   id(v)
   {
-    this.id = v;
+    this.elementId = v;
   }
   // }}}
   // {{{ get v()
@@ -3175,7 +2967,7 @@ class Computed extends Observable
 // {{{ theme - auto mode
 window.addEventListener('DOMContentLoaded', (event) =>
 {
-  const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  let prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
   if (prefersDark)
   {
     document.documentElement.setAttribute("data-bs-theme", "dark");

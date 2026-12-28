@@ -284,6 +284,7 @@ export default
               {
                 s.histories[data.detail.User] = [];
               }
+              let strMessage = String(data.detail.Message);
               data.detail.Message = s.convert(data.detail.Message);
               s.histories[data.detail.User].push(data.detail);
               while (s.histories[data.detail.User].length > 50)
@@ -302,23 +303,27 @@ export default
               }
               if (s.blurred && 'Notification' in window)
               {
+                let strBody = strMessage.replace(/\u0003\d{1,2}(?:,\d{1,2})?|[\u0002\u0003\u001D\u001F]/g, '');
                 Notification.requestPermission((permission) =>
                 {
-                  let strTitle = 'Radial Chat - ';
-                  if (c.isDefined(data.detail.LastName))
+                  if (permission === 'granted')
                   {
-                    strTitle += data.detail.LastName + ', ';
+                    let strTitle = 'Radial Chat - ';
+                    if (c.isDefined(data.detail.LastName))
+                    {
+                      strTitle += data.detail.LastName + ', ';
+                    }
+                    if (c.isDefined(data.detail.FirstName))
+                    {
+                      strTitle += data.detail.FirstName;
+                    }
+                    strTitle += ' (' + data.detail.User + ')';
+                    let notification = new Notification(strTitle, {body: strBody, dir: 'auto'});
+                    setTimeout(() =>
+                    {
+                      notification.close();
+                    }, 5000);
                   }
-                  if (c.isDefined(data.detail.FirstName))
-                  {
-                    strTitle += data.detail.FirstName;
-                  }
-                  strTitle += ' (' + data.detail.User + ')';
-                  let notification = new Notification(strTitle, {body: data.detail.Message, dir: 'auto'});
-                  setTimeout(() =>
-                  {
-                    notification.close();
-                  }, 5000);
                 });
               }
             }

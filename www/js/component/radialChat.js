@@ -340,12 +340,8 @@ export default
                     sessions.push(s.users[data.detail.User].sessions[i]);
                   }
                 }
-                if (sessions.length > 0)
-                {
-                  s.users[data.detail.User].sessions = null;
-                  s.users[data.detail.User].sessions = sessions;
-                }
-                else
+                s.users[data.detail.User].sessions = sessions;
+                if (sessions.length == 0)
                 {
                   s.users[data.detail.User].connected = false;
                 }

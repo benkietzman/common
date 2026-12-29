@@ -161,8 +161,28 @@ export default
       {
         h += '</b>';
       }
+      let doc = new DOMParser().parseFromString(h, 'text/html');
+      let blockedTags = ['script', 'iframe', 'object', 'embed', 'form', 'style', 'meta', 'link'];
+      doc.body.querySelectorAll('*').forEach((el) =>
+      {
+        let tag = el.tagName.toLowerCase();
+        if (blockedTags.includes(tag))
+        {
+          el.remove();
+          return;
+        }
+        for (let attr of Array.from(el.attributes))
+        {
+          let name = attr.name.toLowerCase();
+          let val = attr.value.trim().toLowerCase();
+          if (name.startsWith('on') || val.startsWith('javascript:'))
+          {
+            el.removeAttribute(attr.name);
+          }
+        }
+      });
 
-      return h;
+      return doc.body.innerHTML;
     };
     // ]]]
     // [[[ enter()

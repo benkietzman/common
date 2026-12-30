@@ -1966,6 +1966,18 @@ class Common
             let c = null;
             if (this.isDefined(this.name) && this.name != '')
             {
+              for (let [strHandle, handlers] of Object.entries(this.m_events))
+              {
+                if (this.isDefined(handlers[this.name]))
+                {
+                  document.removeEventListener(strHandle, handlers[this.name], false);
+                  delete handlers[this.name];
+                  if (Object.keys(handlers).length === 0)
+                  {
+                    delete this.m_events[strHandle];
+                  }
+                }
+              }
               if (this.isDefined(this.m_events[this.name]))
               {
                 for (let [strHandle, func] of Object.entries(this.m_events[this.name]))

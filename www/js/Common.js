@@ -1881,6 +1881,43 @@ class Common
     }
   }
   // }}}
+  // {{{ renderPartial()
+  renderPartial(id, name, template)
+  {
+    if (this.isDefined(id) && !this.isNull(id) && this.isDefined(template) && !this.isNull(template))
+    {
+      if (!this.isDefined(name) || this.isNull(name))
+      {
+        name = this.name;
+      }
+      let container = document.getElementById(id);
+      if (container)
+      {
+        let s = this.getStore(name);
+        container.innerHTML = Handlebars.compile(template)(s);
+        container.querySelectorAll('[autofocus]').forEach((e) => e.focus());
+        container.querySelectorAll('[c-change]:not([c-model])').forEach((e) =>
+        {
+          e.onchange = (ev) => this.invokeStoreHandler(s, e.getAttribute('c-change'), ev);
+        });
+        container.querySelectorAll('[c-click]:not([c-model])').forEach((e) =>
+        {
+          e.onclick = (ev) => this.invokeStoreHandler(s, e.getAttribute('c-click'), ev);
+        });
+        container.querySelectorAll('[c-keydown]:not([c-model])').forEach((e) =>
+        {
+          e.onkeydown = (ev) => this.invokeStoreHandler(s, e.getAttribute('c-keydown'), ev);
+        });
+        container.querySelectorAll('[c-keyup]:not([c-model])').forEach((e) =>
+        {
+          e.onkeyup = (ev) => this.invokeStoreHandler(s, e.getAttribute('c-keyup'), ev);
+        });
+        this.bind(id, name);
+        this.dispatchEvent('renderPartial', {id: id, name: name});
+      }
+    }
+  }
+  // }}}
   // {{{ request()
   async request(strFunction, request, callback)
   {
@@ -2412,6 +2449,17 @@ class Common
     {
       let scrolls = this.scrollsSave();
       this.render(this.id, this.name, this.component);
+      this.scrollsRestore(scrolls);
+    }
+  }
+  // }}}
+  // {{{ updatePartial()
+  updatePartial(id, name, template)
+  {
+    if (this.name == name)
+    {
+      let scrolls = this.scrollsSave();
+      this.renderPartial(id, name, template);
       this.scrollsRestore(scrolls);
     }
   }

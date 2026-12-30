@@ -1978,14 +1978,6 @@ class Common
                   }
                 }
               }
-              if (this.isDefined(this.m_events[this.name]))
-              {
-                for (let [strHandle, func] of Object.entries(this.m_events[this.name]))
-                {
-                  document.removeEventListener(strHandle, func, false);
-                }
-                delete this.m_events[this.name];
-              }
               if (this.isDefined(this.m_listeners[this.name]))
               {
                 for (let [ev, func] of Object.entries(this.m_listeners[this.name]))

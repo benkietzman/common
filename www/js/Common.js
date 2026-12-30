@@ -843,16 +843,16 @@ class Common
   // {{{ detachEvent()
   detachEvent(strHandle, callback, strKey = null)
   {
-    if (strKey && this.isDefined(this.m_events[strKey]))
+    if (strKey && this.isDefined(this.m_events[strHandle]) && this.isDefined(this.m_events[strHandle][strKey]))
     {
-      if (!callback && this.isDefined(this.m_events[strKey][strHandle]))
+      if (!callback)
       {
-        callback = this.m_events[strKey][strHandle];
+        callback = this.m_events[strHandle][strKey];
       }
-      delete this.m_events[strKey][strHandle];
-      if (Object.keys(this.m_events[strKey]).length === 0)
+      delete this.m_events[strHandle][strKey];
+      if (Object.keys(this.m_events[strHandle]).length === 0)
       {
-        delete this.m_events[strKey];
+        delete this.m_events[strHandle];
       }
     }
     if (callback)
